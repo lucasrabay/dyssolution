@@ -1,64 +1,335 @@
-// Operator setup: context, age band, language and sensor mode. Consent is a
-// marked placeholder in the demo (TCLE/TALE, LGPD art. 14).
+// Operator setup: context, age band, sensor mode (and interface language in
+// the header). The right-hand plan shows, live, what this sensor mode will and
+// will not measure, so the operator knows before starting what the result
+// will be able to say. Consent is a marked placeholder in the demo (TCLE/TALE,
+// LGPD art. 14).
 
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import type { AgeBand, CareContext, SensorMode, Setup } from '../assessment/types.ts'
-import { defineStrings, useLang } from '../../i18n/index.tsx'
-import { Button, Card, Screen } from '../../ui/components.tsx'
+import { defineStrings, fill, useLang, type Lang } from '../../i18n/index.tsx'
+import { Badge, BrandMark, Button, ChoiceGroup, Icon, LangToggle, Screen, useBrand, useBrandStrings, type IconName } from '../../ui/components.tsx'
+import './setup.css'
 
 const useS = defineStrings('setup', {
   pt: {
-    title: 'Nova avaliação', lead: 'Configure antes de entregar o aparelho à pessoa avaliada.',
-    context: 'Onde', clinica: 'Clínica', escola: 'Escola', autoavaliacao: 'Autoavaliação',
-    age: 'Faixa de idade', sensors: 'Sensores', camVoz: 'Câmera + voz', camVozHint: 'Recomendado',
-    voz: 'Só voz', toque: 'Só toque', lang: 'Idioma da interface', start: 'Começar',
-    consentTitle: 'Consentimento', consentBody: 'Etapa reservada: TCLE/TALE e LGPD art. 14. Pulada na demonstração.', next: 'Continuar',
+    title: 'Nova avaliação',
+    lead: 'Configure antes de entregar o aparelho à pessoa avaliada. Leva cerca de 10 minutos.',
+    context: 'Onde',
+    clinica: 'Clínica',
+    clinicaHint: 'Linguagem profissional e encaminhamento sugerido',
+    escola: 'Escola',
+    escolaHint: 'Inclui itens do professor (Lei 14.254/2021)',
+    autoavaliacao: 'Autoavaliação',
+    autoavaliacaoHint: 'Para adultos; o resultado aparece primeiro só para a pessoa',
+    age: 'Faixa de idade',
+    age69Hint: '1º ao 4º ano, guiado por um adulto',
+    age1017Hint: 'Faz sozinho, com um adulto por perto',
+    age18Hint: 'Faz sozinho',
+    exactAge: 'Idade (opcional)',
+    exactAgeHint: 'Aos 6 e 7 anos as instruções aparecem em CAIXA ALTA (letra bastão).',
+    notGiven: 'Não sei',
+    sensors: 'Sensores',
+    sensorsHint: 'Se a câmera ou o microfone falharem, a avaliação continua com menos sensores e o resultado diz o que não foi medido.',
+    camVoz: 'Câmera + voz',
+    camVozHint: 'Olhar, voz e toque. A avaliação mais completa.',
+    recommended: 'Recomendado',
+    voz: 'Só voz',
+    vozHint: 'Sem câmera. Voz e toque.',
+    toque: 'Só toque',
+    toqueHint: 'Sem câmera nem microfone. Tarefas de toque e questionário.',
+    planTitle: 'O que esta sessão mede',
+    planMinutes: '≈ {n} min',
+    planOperator: 'com a pessoa avaliada, mais o questionário preenchido pelo adulto',
+    min: '{n} min',
+    notMeasured: 'não medido',
+    stepEnvironment: 'Verificação de câmera, luz e microfone',
+    stepEnvironmentTouch: 'Verificação do aparelho',
+    stepCalibration: 'Calibração do olhar',
+    stepPhonology: 'Consciência fonológica',
+    stepRan: 'Nomeação rápida',
+    stepLexical: 'Essa palavra existe?',
+    stepOral: 'Leitura em voz alta, 3 textos',
+    stepSilent: 'Leitura silenciosa',
+    stepQuestionnaire: 'Questionário',
+    privacyTitle: 'Processado neste aparelho',
+    privacyBody: 'O vídeo e o olhar bruto nunca saem do aparelho nem são gravados. Funciona sem internet.',
+    start: 'Começar avaliação',
+    consentTitle: 'Consentimento',
+    consentLead: 'Antes de qualquer avaliação real, esta etapa registra o consentimento do responsável e o assentimento da criança ou do adolescente.',
+    consentReserved: 'Etapa reservada',
+    consentSkipped: 'Pulada na demonstração',
+    tcle: 'TCLE',
+    tcleBody: 'Termo de Consentimento Livre e Esclarecido, assinado pelo responsável.',
+    tale: 'TALE',
+    taleBody: 'Termo de Assentimento, em linguagem que a criança ou o adolescente entende.',
+    lgpd: 'LGPD, art. 14',
+    lgpdBody: 'Dados de crianças e adolescentes: consentimento específico e em destaque de pelo menos um dos pais ou responsável.',
+    consentNote: 'Nesta demonstração só participam adultos da equipe. Nenhum dado de criança é coletado sem aprovação de um comitê de ética em pesquisa (CEP).',
+    next: 'Continuar (demonstração)',
   },
   en: {
-    title: 'New assessment', lead: 'Set up before handing the device to the person being assessed.',
-    context: 'Where', clinica: 'Clinic', escola: 'School', autoavaliacao: 'Self-assessment',
-    age: 'Age band', sensors: 'Sensors', camVoz: 'Camera + voice', camVozHint: 'Recommended',
-    voz: 'Voice only', toque: 'Touch only', lang: 'Interface language', start: 'Start',
-    consentTitle: 'Consent', consentBody: 'Reserved step: informed consent and assent (LGPD art. 14). Skipped in the demo.', next: 'Continue',
+    title: 'New assessment',
+    lead: 'Set up before handing the device to the person being assessed. It takes about 10 minutes.',
+    context: 'Where',
+    clinica: 'Clinic',
+    clinicaHint: 'Professional wording and a suggested referral',
+    escola: 'School',
+    escolaHint: 'Includes teacher items (Brazilian Law 14.254/2021)',
+    autoavaliacao: 'Self-assessment',
+    autoavaliacaoHint: 'For adults; the result is shown to the person first',
+    age: 'Age band',
+    age69Hint: 'Grades 1 to 4, guided by an adult',
+    age1017Hint: 'On their own, an adult nearby',
+    age18Hint: 'On their own',
+    exactAge: 'Age (optional)',
+    exactAgeHint: 'At 6 and 7, instructions are shown in CAPITAL LETTERS.',
+    notGiven: 'Not sure',
+    sensors: 'Sensors',
+    sensorsHint: 'If the camera or microphone fails, the assessment continues with fewer sensors and the result says what was not measured.',
+    camVoz: 'Camera + voice',
+    camVozHint: 'Gaze, voice and touch. The most complete assessment.',
+    recommended: 'Recommended',
+    voz: 'Voice only',
+    vozHint: 'No camera. Voice and touch.',
+    toque: 'Touch only',
+    toqueHint: 'No camera or microphone. Touch tasks and questionnaire.',
+    planTitle: 'What this session measures',
+    planMinutes: '≈ {n} min',
+    planOperator: 'with the person being assessed, plus the questionnaire filled in by the adult',
+    min: '{n} min',
+    notMeasured: 'not measured',
+    stepEnvironment: 'Camera, light and microphone check',
+    stepEnvironmentTouch: 'Device check',
+    stepCalibration: 'Gaze calibration',
+    stepPhonology: 'Phonological awareness',
+    stepRan: 'Rapid naming',
+    stepLexical: 'Is this a real word?',
+    stepOral: 'Reading aloud, 3 texts',
+    stepSilent: 'Silent reading',
+    stepQuestionnaire: 'Questionnaire',
+    privacyTitle: 'Processed on this device',
+    privacyBody: 'Video and raw gaze never leave the device and are never recorded. Works offline.',
+    start: 'Start assessment',
+    consentTitle: 'Consent',
+    consentLead: 'Before any real assessment, this step records the guardian’s consent and the child’s or teenager’s assent.',
+    consentReserved: 'Reserved step',
+    consentSkipped: 'Skipped in the demo',
+    tcle: 'Informed consent (TCLE)',
+    tcleBody: 'Signed by the parent or guardian.',
+    tale: 'Assent (TALE)',
+    taleBody: 'In words the child or teenager understands.',
+    lgpd: 'LGPD, art. 14',
+    lgpdBody: 'Children’s and teenagers’ data: specific, prominent consent from at least one parent or guardian (Brazilian data protection law).',
+    consentNote: 'In this demo only adult team members take part. No child data is collected without approval from a research ethics committee (CEP).',
+    next: 'Continue (demo)',
   },
 })
 
-function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: string; hint?: string }[]; onChange: (v: T) => void }) {
-  return (
-    <fieldset className="choice">
-      <legend>{label}</legend>
-      <div className="choice-row">
-        {options.map((o) => (
-          <label key={o.id} className={`choice-option ${value === o.id ? 'is-on' : ''}`}>
-            <input type="radio" checked={value === o.id} onChange={() => onChange(o.id)} />
-            <span>{o.label}</span>
-            {o.hint && <small>{o.hint}</small>}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  )
+type Sensor = 'camera' | 'mic' | 'touch' | 'form'
+const SENSOR_ICON: Record<Sensor, IconName> = { camera: 'camera', mic: 'mic', touch: 'touch', form: 'form' }
+
+/**
+ * The plan shown to the operator. Mirrors which steps the flow runs per sensor
+ * mode (app/flow.tsx, NEEDS); features do not import the flow, so keep the two
+ * in step. Minutes are design estimates for a child, not measurements.
+ */
+const PLAN: { key: 'stepCalibration' | 'stepPhonology' | 'stepRan' | 'stepLexical' | 'stepOral' | 'stepSilent'; min: number; sensors: Sensor[]; needs: 'camera' | 'mic' | null }[] = [
+  { key: 'stepCalibration', min: 1.5, sensors: ['camera'], needs: 'camera' },
+  { key: 'stepPhonology', min: 1.5, sensors: ['touch'], needs: null },
+  { key: 'stepRan', min: 1, sensors: ['mic'], needs: 'mic' },
+  { key: 'stepLexical', min: 1.5, sensors: ['touch'], needs: null },
+  { key: 'stepOral', min: 2.5, sensors: ['mic', 'camera'], needs: 'mic' },
+  { key: 'stepSilent', min: 1, sensors: ['camera'], needs: 'camera' },
+]
+
+function runs(needs: 'camera' | 'mic' | null, mode: SensorMode): boolean {
+  if (needs === 'camera') return mode === 'camera-voz'
+  if (needs === 'mic') return mode !== 'toque'
+  return true
+}
+
+function available(sensor: Sensor, mode: SensorMode): boolean {
+  if (sensor === 'camera') return mode === 'camera-voz'
+  if (sensor === 'mic') return mode !== 'toque'
+  return true
+}
+
+function minutes(n: number, lang: Lang): string {
+  return lang === 'pt' ? String(n).replace('.', ',') : String(n)
 }
 
 export function OperatorSetup({ onStart }: { onStart: (setup: Setup) => void }) {
   const s = useS()
-  const { lang, setLang } = useLang()
+  const tagline = useBrandStrings()[useBrand()]
   const [context, setContext] = useState<CareContext>('escola')
   const [ageBand, setAgeBand] = useState<AgeBand>('6-9')
+  const [age, setAge] = useState<'none' | '6' | '7' | '8' | '9'>('none')
   const [sensorMode, setSensorMode] = useState<SensorMode>('camera-voz')
+  const { lang } = useLang()
+
+  const envStep = { label: sensorMode === 'toque' ? s.stepEnvironmentTouch : s.stepEnvironment, min: 0.5, sensors: (sensorMode === 'toque' ? ['touch'] : sensorMode === 'voz' ? ['mic'] : ['camera', 'mic']) as Sensor[], on: true }
+  const steps = [
+    envStep,
+    ...PLAN.map((p) => ({ label: s[p.key], min: p.min, sensors: p.sensors.filter((x) => available(x, sensorMode) || !runs(p.needs, sensorMode)), on: runs(p.needs, sensorMode) })),
+  ]
+  const total = steps.filter((x) => x.on).reduce((a, x) => a + x.min, 0)
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    onStart({ context, ageBand, age: ageBand === '6-9' && age !== 'none' ? Number(age) : null, schoolYear: null, sensorMode })
+  }
+
   return (
-    <Screen title={s.title} lead={s.lead} actions={<Button onClick={() => onStart({ context, ageBand, age: null, schoolYear: null, sensorMode })}>{s.start}</Button>}>
-      <Card>
-        <Choice label={s.context} value={context} onChange={setContext} options={[{ id: 'clinica', label: s.clinica }, { id: 'escola', label: s.escola }, { id: 'autoavaliacao', label: s.autoavaliacao }]} />
-        <Choice label={s.age} value={ageBand} onChange={setAgeBand} options={[{ id: '6-9', label: '6–9' }, { id: '10-17', label: '10–17' }, { id: '18+', label: '18+' }]} />
-        <Choice label={s.sensors} value={sensorMode} onChange={setSensorMode} options={[{ id: 'camera-voz', label: s.camVoz, hint: s.camVozHint }, { id: 'voz', label: s.voz }, { id: 'toque', label: s.toque }]} />
-        <Choice label={s.lang} value={lang} onChange={setLang} options={[{ id: 'pt', label: 'Português' }, { id: 'en', label: 'English' }]} />
-      </Card>
-    </Screen>
+    <div className="setup">
+      <header className="setup-bar">
+        <div className="setup-bar-brand">
+          <BrandMark size={34} />
+          <span className="setup-bar-tagline">{tagline}</span>
+        </div>
+        <LangToggle />
+      </header>
+
+      <form className="setup-grid" onSubmit={submit} aria-labelledby="setup-title">
+        <div className="setup-form">
+          <div className="setup-intro">
+            <h1 id="setup-title" className="setup-title">{s.title}</h1>
+            <p className="setup-lead">{s.lead}</p>
+          </div>
+
+          <ChoiceGroup
+            label={s.sensors}
+            description={s.sensorsHint}
+            layout="cards"
+            value={sensorMode}
+            onChange={setSensorMode}
+            options={[
+              { id: 'camera-voz', label: s.camVoz, hint: s.camVozHint, icon: ['camera', 'mic'], badge: s.recommended },
+              { id: 'voz', label: s.voz, hint: s.vozHint, icon: 'mic' },
+              { id: 'toque', label: s.toque, hint: s.toqueHint, icon: 'touch' },
+            ]}
+          />
+
+          <ChoiceGroup
+            label={s.context}
+            value={context}
+            onChange={setContext}
+            options={[
+              { id: 'escola', label: s.escola, hint: s.escolaHint, icon: 'school' },
+              { id: 'clinica', label: s.clinica, hint: s.clinicaHint, icon: 'clinic' },
+              { id: 'autoavaliacao', label: s.autoavaliacao, hint: s.autoavaliacaoHint, icon: 'person' },
+            ]}
+          />
+
+          <ChoiceGroup
+            label={s.age}
+            value={ageBand}
+            onChange={setAgeBand}
+            options={[
+              { id: '6-9', label: '6–9', hint: s.age69Hint },
+              { id: '10-17', label: '10–17', hint: s.age1017Hint },
+              { id: '18+', label: '18+', hint: s.age18Hint },
+            ]}
+          />
+
+          {ageBand === '6-9' && (
+            <ChoiceGroup
+              label={s.exactAge}
+              description={s.exactAgeHint}
+              layout="chips"
+              value={age}
+              onChange={setAge}
+              options={[
+                { id: '6', label: '6' },
+                { id: '7', label: '7' },
+                { id: '8', label: '8' },
+                { id: '9', label: '9' },
+                { id: 'none', label: s.notGiven },
+              ]}
+            />
+          )}
+        </div>
+
+        <aside className="setup-plan" aria-labelledby="setup-plan-title">
+          <div className="setup-plan-card">
+            <h2 id="setup-plan-title" className="setup-plan-title">{s.planTitle}</h2>
+            <p className="setup-plan-total num">
+              {fill(s.planMinutes, { n: minutes(total, lang) })}
+              <span>{s.planOperator}</span>
+            </p>
+            <ol className="setup-steps">
+              {steps.map((st) => (
+                <li key={st.label} className="setup-step" data-on={st.on}>
+                  <span className="setup-step-sensors" aria-hidden="true">
+                    {st.sensors.map((x) => (
+                      <Icon key={x} name={SENSOR_ICON[x]} size={16} />
+                    ))}
+                  </span>
+                  <span className="setup-step-label">{st.label}</span>
+                  <span className="setup-step-min num">{st.on ? fill(s.min, { n: minutes(st.min, lang) }) : s.notMeasured}</span>
+                </li>
+              ))}
+              <li className="setup-step setup-step--operator" data-on="true">
+                <span className="setup-step-sensors" aria-hidden="true">
+                  <Icon name="form" size={16} />
+                </span>
+                <span className="setup-step-label">{s.stepQuestionnaire}</span>
+                <span className="setup-step-min num">{fill(s.min, { n: 2 })}</span>
+              </li>
+            </ol>
+
+            <div className="setup-privacy">
+              <Icon name="lock" size={20} />
+              <div>
+                <strong>{s.privacyTitle}</strong>
+                <p>{s.privacyBody}</p>
+              </div>
+            </div>
+
+            <Button type="submit" size="lg" iconAfter="arrowRight" className="setup-start">
+              {s.start}
+            </Button>
+          </div>
+        </aside>
+      </form>
+    </div>
   )
 }
 
 export function ConsentPlaceholder({ onDone }: { onDone: () => void }) {
   const s = useS()
-  return <Screen title={s.consentTitle} lead={s.consentBody} actions={<Button onClick={onDone}>{s.next}</Button>} />
+  return (
+    <Screen
+      width="narrow"
+      className="consent"
+      title={s.consentTitle}
+      lead={s.consentLead}
+      actions={
+        <Button onClick={onDone} iconAfter="arrowRight">
+          {s.next}
+        </Button>
+      }
+    >
+      <div className="consent-placeholder">
+        <div className="consent-flags">
+          <Badge tone="neutral" icon="info">{s.consentReserved}</Badge>
+          <span className="tag tag-simulated">{s.consentSkipped}</span>
+        </div>
+        <dl className="consent-list">
+          <div>
+            <dt>{s.tcle}</dt>
+            <dd>{s.tcleBody}</dd>
+          </div>
+          <div>
+            <dt>{s.tale}</dt>
+            <dd>{s.taleBody}</dd>
+          </div>
+          <div>
+            <dt>{s.lgpd}</dt>
+            <dd>{s.lgpdBody}</dd>
+          </div>
+        </dl>
+      </div>
+      <p className="consent-note">{s.consentNote}</p>
+    </Screen>
+  )
 }

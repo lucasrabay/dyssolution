@@ -1,0 +1,52 @@
+/* Entrelinhas: scientific-editorial. World: the figure page of a peer-reviewed
+   journal (CoDAS, Revista CEFAC): graphite on white, serif headings, numbered
+   figures with n, interval and method in the caption, one aubergine accent.
+   Flat: hairline rules instead of shadows. */
+
+[data-brand='entrelinhas'] {
+  --brand-id: entrelinhas;
+
+  --color-bg: #fcfcfb;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #f3f3f1;
+  --color-text: #151515;
+  --color-muted: #545454;
+  --color-line: #e2e2df;
+  --color-line-strong: #7e7e7a;
+
+  --color-accent: #4a2d7f;
+  --color-accent-strong: #36205e;
+  --color-accent-contrast: #ffffff;
+  --color-accent-soft: #efeaf7;
+  --color-accent-ink: #4a2d7f;
+  --color-focus: #4a2d7f;
+  --color-selection: #e2d9f0;
+
+  --color-band: #e9e4f2;
+  --color-band-edge: #b9a9d6;
+  --color-series-1: #151515;
+  --color-series-2: #4a2d7f;
+
+  --color-level-low: #36654f;
+  --color-level-low-soft: #e6f0ea;
+  --color-level-elevated: #87570f;
+  --color-level-elevated-soft: #f5ecdc;
+  --color-level-inconclusive: #5c5c5c;
+  --color-level-inconclusive-soft: #efefef;
+
+  --color-gaze: rgb(74 45 127 / 0.13);
+  --color-voice: #4a2d7f;
+
+  --font-ui: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --weight-display: 560;
+  --tracking-display: -0.012em;
+  --tracking-label: 0.06em;
+  --case-label: uppercase;
+
+  --radius: 3px;
+  --radius-sm: 2px;
+  --radius-lg: 4px;
+  --shadow: none;
+  --shadow-raised: 0 1px 0 var(--color-line);
+}

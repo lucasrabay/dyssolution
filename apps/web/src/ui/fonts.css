@@ -1,0 +1,64 @@
+/* Self-hosted, open-licence fonts (SIL OFL 1.1). Files and licences are in
+   apps/web/public/fonts/<family>/, copied from the exactly pinned Fontsource
+   variable packages listed in docs/ux/README.md. Browsers download a face only
+   when a rule uses it, so declaring all four directions costs nothing. Latin
+   subset only: it covers Portuguese and English. */
+
+/* Reading (the instrument, every brand) */
+@font-face {
+  font-family: 'Noto Sans';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/noto-sans/noto-sans-latin-wght-normal.woff2') format('woff2');
+}
+
+/* Compasso */
+@font-face {
+  font-family: 'Public Sans';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/public-sans/public-sans-latin-wght-normal.woff2') format('woff2');
+}
+
+/* Trilha */
+@font-face {
+  font-family: 'Hanken Grotesk';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/hanken-grotesk/hanken-grotesk-latin-wght-normal.woff2') format('woff2');
+}
+
+/* Entrelinhas */
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('/fonts/source-serif-4/source-serif-4-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('/fonts/source-serif-4/source-serif-4-latin-wght-italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Source Sans 3';
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('/fonts/source-sans-3/source-sans-3-latin-wght-normal.woff2') format('woff2');
+}
+
+/* Sinal */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/archivo/archivo-latin-wght-normal.woff2') format('woff2');
+}
