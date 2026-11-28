@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { STRING_TABLES } from '../../i18n/index.tsx'
-import '../../i18n/claims.ts'
-import type { useClaims } from '../../i18n/claims.ts'
+import { CLAIMS } from '../../i18n/claims.ts'
 import { DEMO_RECORD, DEMO_RECORD_INCONCLUSIVE } from './demo.ts'
 import { flagText, inUnit, num } from './format.ts'
 import { encodeQr } from './qr.ts'
@@ -9,7 +7,7 @@ import { scoreRecord } from './scoring.ts'
 import { RESULT_STRINGS } from './strings.ts'
 import { ascii, buildPayload, summaryText } from './summary.ts'
 
-const claims = STRING_TABLES.claims as unknown as { pt: ReturnType<typeof useClaims>; en: ReturnType<typeof useClaims> }
+const claims = CLAIMS
 
 describe('formatting', () => {
   it('uses the decimal comma in Portuguese', () => {
@@ -34,8 +32,9 @@ describe('report payload', () => {
     const json = JSON.stringify(p)
     expect(json).not.toMatch(/segments|trials|lineTimesMs|session|dwell|startMs/)
     expect(p.notDiagnosis).toBe(true)
-    expect(p.level).toBe('elevado')
-    expect(p.flags.length).toBeLessThanOrEqual(5)
+    expect(p.outcome).toBe('indicators')
+    expect(p.indicators.map((i) => i.id).sort()).toEqual(['silentWpm', 'wcpm'])
+    expect(json).not.toMatch(/score|level|interval|profile/)
     expect(p.date).toBe('2026-11-28')
     expect(p.simulated).toBe(true)
   })

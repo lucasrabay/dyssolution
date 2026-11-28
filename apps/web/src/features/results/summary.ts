@@ -3,17 +3,16 @@
 // video, no raw gaze, no audio, no name (docs/privacy.md).
 
 import type { Lang } from '../../i18n/index.tsx'
-import type { useClaims } from '../../i18n/claims.ts'
+import type { Claims } from '../../i18n/claims.ts'
 import type { AgeBand, AssessmentRecord, CareContext, ModuleId, SensorMode } from '../assessment/types.ts'
 import { num } from './format.ts'
-import type { FeatureId, Level, Profile, Scored } from './scoring.ts'
+import { outcomeOf, type Outcome } from './outcome.ts'
+import type { FeatureId, Scored } from './scoring.ts'
 import type { ResultStrings } from './strings.ts'
 
-type Claims = ReturnType<typeof useClaims>
-
 export interface ReportPayload {
-  kind: 'resumo-triagem-leitura'
-  version: 1
+  kind: 'resumo-triagem-dislexia'
+  version: 2
   /** YYYY-MM-DD; no time of day. */
   date: string
   context: CareContext
@@ -22,11 +21,9 @@ export interface ReportPayload {
   schoolYear: number | null
   sensorMode: SensorMode
   gazeIgnored: boolean
-  level: Level
-  score: number | null
-  interval: [number, number] | null
-  profile: Profile | null
-  flags: { id: FeatureId; value: number; reference: number }[]
+  /** Decision 0007: indicators found, none, or not measurable. No level, no score. */
+  outcome: Outcome['kind']
+  indicators: { id: FeatureId; value: number; reference: number }[]
   quality: { calibrationDeg: number | null; precisionDeg: number | null; hz: number | null; linesPct: number | null }
   notMeasured: ModuleId[]
   totalReadingSec: number
@@ -40,9 +37,10 @@ export function buildPayload(record: AssessmentRecord, s: Scored): ReportPayload
   const m = record.modules
   const gaze = record.setup.sensorMode === 'camera-voz' && !s.gazeIgnored
   const cal = gaze ? m.calibration : undefined
+  const o = outcomeOf(s)
   return {
-    kind: 'resumo-triagem-leitura',
-    version: 1,
+    kind: 'resumo-triagem-dislexia',
+    version: 2,
     date: record.startedAt.slice(0, 10),
     context: record.setup.context,
     ageBand: record.setup.ageBand,
@@ -50,11 +48,8 @@ export function buildPayload(record: AssessmentRecord, s: Scored): ReportPayload
     schoolYear: record.setup.schoolYear,
     sensorMode: record.setup.sensorMode,
     gazeIgnored: s.gazeIgnored,
-    level: s.level,
-    score: s.score?.value ?? null,
-    interval: s.score ? [s.score.low, s.score.high] : null,
-    profile: s.profile,
-    flags: s.flags.map((f) => ({ id: f.id, value: round(f.value, 2), reference: round(f.band.reference, 2) })),
+    outcome: o.kind,
+    indicators: o.kind === 'indicators' ? o.indicators.map((f) => ({ id: f.id, value: round(f.value, 2), reference: round(f.band.reference, 2) })) : [],
     quality: {
       calibrationDeg: cal?.accuracyDeg ?? null,
       precisionDeg: cal?.precisionDeg ?? null,
@@ -79,8 +74,6 @@ export function ascii(text: string): string {
     .replace(/[^\x20-\x7e\n]/g, '')
 }
 
-const LEVEL_KEY = { baixo: 'levelLow', elevado: 'levelElevated', inconclusivo: 'levelInconclusive' } as const
-
 const FLAG_UNIT: Record<FeatureId, (v: number, lang: Lang) => string> = {
   wordLength: (v, l) => `${num(v, 1, l)}x`,
   pseudoword: (v, l) => `${num(v * 100, 0, l)}%`,
@@ -98,11 +91,11 @@ export function summaryText(p: ReportPayload, t: ResultStrings, c: Claims, lang:
   const lines: string[] = [t.sum_title]
   const who = [p.age !== null ? `${p.age}a` : null, p.schoolYear !== null ? `${p.schoolYear}o ano` : null, t[`ctx_${p.context}`]].filter(Boolean).join(', ')
   lines.push(`${t.sum_date}: ${p.date} | ${who}`)
-  lines.push(`${t.sum_level}: ${c[LEVEL_KEY[p.level]].toUpperCase()}${p.score !== null && p.interval ? ` | ${t.sum_score} ${p.score}/100 (${p.interval[0]}-${p.interval[1]})` : ''}`)
-  if (p.profile) lines.push(`${t.sum_profile}: ${t[`profile_${p.profile}`]}`)
-  if (p.flags.length) {
-    const flags = p.flags.map((f) => `${t[`feat_${f.id}`]} ${FLAG_UNIT[f.id](f.value, lang)} (${t.sum_ref} ${FLAG_UNIT[f.id](f.reference, lang)})`)
-    lines.push(`${t.sum_flags}: ${flags.join('; ')}`)
+  if (p.outcome === 'unmeasurable') lines.push(`${t.sum_result}: ${t.sum_unmeasurable}`)
+  else if (p.outcome === 'none') lines.push(`${t.sum_result}: ${t.sum_none}`)
+  else {
+    const found = p.indicators.map((f) => `${t[`feat_${f.id}`]} ${FLAG_UNIT[f.id](f.value, lang)} (${t.sum_ref} ${FLAG_UNIT[f.id](f.reference, lang)})`)
+    lines.push(`${t.sum_indicators}: ${found.join('; ')}`)
   }
   const q = p.quality
   const quality = [
