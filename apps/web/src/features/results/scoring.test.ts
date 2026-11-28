@@ -183,6 +183,25 @@ describe('quality gates and the level rule', () => {
       { module: 'silentReading', reason: 'sensor-mode' },
     ])
   })
+  it('in camera-only mode, the silent reading alone gives a level and reading aloud is reported as not measured', () => {
+    const camera = withModules(DEMO_RECORD, (c) => {
+      c.setup.sensorMode = 'camera'
+      delete c.modules.oralReading
+    })
+    const s = scoreRecord(camera)
+    expect(s.level).not.toBe('inconclusivo')
+    expect(s.features.some((f) => f.id === 'silentWpm')).toBe(true)
+    expect(s.features.some((f) => f.id === 'wcpm' || f.id === 'eyeVoiceSpan')).toBe(false)
+    expect(s.notMeasured).toEqual([{ module: 'oralReading', reason: 'sensor-mode' }])
+    expect(s.gaze?.readingMs).toBeGreaterThan(0)
+  })
+  it('in camera-only mode, a failed calibration is still inconclusive', () => {
+    const camera = withModules(DEMO_RECORD_INCONCLUSIVE, (c) => {
+      c.setup.sensorMode = 'camera'
+      delete c.modules.oralReading
+    })
+    expect(scoreRecord(camera).reasons).toContain('calibration')
+  })
   it('one core flag alone stays baixo when three reading measures were made', () => {
     const r = withModules(DEMO_RECORD_LOW, (c) => {
       // Silent reading three times slower: one flag, nothing else.

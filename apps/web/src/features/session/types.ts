@@ -43,4 +43,10 @@ export interface EnvironmentCheckProps {
   onDone: (result: EnvironmentResult) => void
   /** Permission denied or no device: continue with fewer sensors. */
   onFallback: (mode: 'voz' | 'toque') => void
+  /**
+   * Drop the microphone and keep the camera, staying on this check: for a
+   * noisy room, or when the microphone fails while the camera works. The
+   * caller switches the session to camera only, so needsMic turns false.
+   */
+  onUseCameraOnly?: () => void
 }

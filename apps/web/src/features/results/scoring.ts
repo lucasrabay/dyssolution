@@ -18,6 +18,7 @@ import type {
   RanResult,
   SilentReadingResult,
 } from '../assessment/types.ts'
+import { usesCamera, usesMic } from '../assessment/sensors.ts'
 import {
   ARHQ_MEAN,
   EYE_VOICE_SPAN_WORDS,
@@ -448,8 +449,8 @@ export function moduleQuality(record: AssessmentRecord, gaze: boolean): ModuleQu
 
 function sensorAllows(module: ModuleId, record: AssessmentRecord): boolean {
   const mode = record.setup.sensorMode
-  if (GAZE_MODULES.includes(module)) return mode === 'camera-voz'
-  if (module === 'ran' || module === 'oralReading') return mode !== 'toque'
+  if (GAZE_MODULES.includes(module)) return usesCamera(mode)
+  if (module === 'ran' || module === 'oralReading') return usesMic(mode)
   return true
 }
 
@@ -463,7 +464,7 @@ function possibleWeight(record: AssessmentRecord): number {
 export function scoreRecord(record: AssessmentRecord, options: ScoreOptions = {}): Scored {
   const { setup, modules: m } = record
   const gazeIgnored = options.ignoreGaze === true
-  const gaze = setup.sensorMode === 'camera-voz' && !gazeIgnored
+  const gaze = usesCamera(setup.sensorMode) && !gazeIgnored
   const year = referenceYear(setup.ageBand, setup.age, setup.schoolYear)
 
   const features: Feature[] = []
@@ -540,7 +541,7 @@ export function scoreRecord(record: AssessmentRecord, options: ScoreOptions = {}
   const notMeasured: NotMeasured[] = []
   for (const mod of MEASURING_MODULES) {
     const present = m[mod] !== undefined
-    if (GAZE_MODULES.includes(mod) && gazeIgnored && setup.sensorMode === 'camera-voz') {
+    if (GAZE_MODULES.includes(mod) && gazeIgnored && usesCamera(setup.sensorMode)) {
       notMeasured.push({ module: mod, reason: 'quality' })
     } else if (!present) {
       notMeasured.push({ module: mod, reason: record.skipped[mod] ?? (sensorAllows(mod, record) ? 'missing' : 'sensor-mode') })

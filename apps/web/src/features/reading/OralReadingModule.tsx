@@ -18,6 +18,7 @@ import { playCue, stopCue } from '../../lib/audio/cues.ts'
 import { startVad } from '../../lib/audio/vad.ts'
 import { Button, Screen } from '../../ui/components.tsx'
 import type { OralReadingResult, Provenance, ReadingTextResult } from '../assessment/types.ts'
+import { usesCamera } from '../assessment/sensors.ts'
 import type { ModuleProps } from '../modules/types.ts'
 import { CalibrationFlow } from '../session/index.ts'
 import { pickTexts, textTitle } from '../texts/index.ts'
@@ -65,7 +66,7 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
   )
   const firstItemOf = (text: number) => items.findIndex((it) => it.text === text)
   const [phase, setPhase] = useState<Phase>({ k: 'intro' })
-  const [camera, setCamera] = useState(setup.sensorMode === 'camera-voz')
+  const [camera, setCamera] = useState(usesCamera(setup.sensorMode))
   const [replay, setReplay] = useState<PlayItem[] | null>(null)
   const [prerecorded, setPrerecorded] = useState(false)
   const observer = useObserverOpener()

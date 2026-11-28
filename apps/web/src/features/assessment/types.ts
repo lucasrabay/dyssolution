@@ -33,7 +33,8 @@ export interface TextGazeRecord {
 
 export type CareContext = 'clinica' | 'escola' | 'autoavaliacao'
 export type AgeBand = '6-9' | '10-17' | '18+'
-export type SensorMode = 'camera-voz' | 'voz' | 'toque'
+/** What each mode turns on: ./sensors.ts. */
+export type SensorMode = 'camera-voz' | 'camera' | 'voz' | 'toque'
 
 export interface Setup {
   context: CareContext

@@ -6,6 +6,7 @@
 
 import { useState, type FormEvent } from 'react'
 import type { AgeBand, CareContext, SensorMode, Setup } from '../assessment/types.ts'
+import { usesCamera, usesMic } from '../assessment/sensors.ts'
 import { defineStrings, fill, useLang, type Lang } from '../../i18n/index.tsx'
 import { Badge, BrandMark, Button, ChoiceGroup, Icon, LangToggle, Screen, useBrand, useBrandStrings, type IconName } from '../../ui/components.tsx'
 import './setup.css'
@@ -37,6 +38,8 @@ const useS = defineStrings('setup', {
     recommended: 'Recomendado',
     voz: 'Só voz',
     vozHint: 'Sem câmera. Só o tempo e a voz da leitura.',
+    camera: 'Só câmera',
+    cameraHint: 'Só o olhar, sem microfone. Para lugares barulhentos, onde outras vozes atrapalhariam a captação.',
     toque: 'Só toque',
     toqueHint: 'Sem câmera nem microfone. Tarefas de toque e questionário.',
     planTitle: 'O que esta sessão mede',
@@ -45,6 +48,8 @@ const useS = defineStrings('setup', {
     min: '{n} min',
     notMeasured: 'não medido',
     stepEnvironment: 'Verificação de câmera, luz e microfone',
+    stepEnvironmentCamera: 'Verificação de câmera e luz',
+    stepEnvironmentVoice: 'Verificação do microfone',
     stepEnvironmentTouch: 'Verificação do aparelho',
     stepCalibration: 'Calibração do olhar',
     stepPhonology: 'Consciência fonológica',
@@ -95,6 +100,8 @@ const useS = defineStrings('setup', {
     recommended: 'Recommended',
     voz: 'Voice only',
     vozHint: 'No camera. Reading time and voice only.',
+    camera: 'Camera only',
+    cameraHint: 'Gaze only, no microphone. For noisy places, where other voices would get in the way.',
     toque: 'Touch only',
     toqueHint: 'No camera or microphone. Touch tasks and questionnaire.',
     planTitle: 'What this session measures',
@@ -103,6 +110,8 @@ const useS = defineStrings('setup', {
     min: '{n} min',
     notMeasured: 'not measured',
     stepEnvironment: 'Camera, light and microphone check',
+    stepEnvironmentCamera: 'Camera and light check',
+    stepEnvironmentVoice: 'Microphone check',
     stepEnvironmentTouch: 'Device check',
     stepCalibration: 'Gaze calibration',
     stepPhonology: 'Phonological awareness',
@@ -144,15 +153,25 @@ const PLAN: { key: 'stepCalibration' | 'stepPhonology' | 'stepRan' | 'stepLexica
 ]
 
 function runs(needs: 'camera' | 'mic' | null, mode: SensorMode): boolean {
-  if (needs === 'camera') return mode === 'camera-voz'
-  if (needs === 'mic') return mode !== 'toque'
+  if (needs === 'camera') return usesCamera(mode)
+  if (needs === 'mic') return usesMic(mode)
   return true
 }
 
 function available(sensor: Sensor, mode: SensorMode): boolean {
-  if (sensor === 'camera') return mode === 'camera-voz'
-  if (sensor === 'mic') return mode !== 'toque'
+  if (sensor === 'camera') return usesCamera(mode)
+  if (sensor === 'mic') return usesMic(mode)
   return true
+}
+
+/** The environment check line of the plan: what it checks in this mode. */
+function environmentStep(mode: SensorMode): { key: 'stepEnvironment' | 'stepEnvironmentCamera' | 'stepEnvironmentVoice' | 'stepEnvironmentTouch'; sensors: Sensor[] } {
+  const camera = usesCamera(mode)
+  const mic = usesMic(mode)
+  if (camera && mic) return { key: 'stepEnvironment', sensors: ['camera', 'mic'] }
+  if (camera) return { key: 'stepEnvironmentCamera', sensors: ['camera'] }
+  if (mic) return { key: 'stepEnvironmentVoice', sensors: ['mic'] }
+  return { key: 'stepEnvironmentTouch', sensors: ['touch'] }
 }
 
 function minutes(n: number, lang: Lang): string {
@@ -176,7 +195,8 @@ export function OperatorSetup({ onStart }: { onStart: (setup: Setup) => void }) 
   const [sensorMode, setSensorMode] = useState<SensorMode>('camera-voz')
   const { lang } = useLang()
 
-  const envStep = { label: sensorMode === 'toque' ? s.stepEnvironmentTouch : s.stepEnvironment, min: 0.5, sensors: (sensorMode === 'toque' ? ['touch'] : sensorMode === 'voz' ? ['mic'] : ['camera', 'mic']) as Sensor[], on: true }
+  const env = environmentStep(sensorMode)
+  const envStep = { label: s[env.key], min: 0.5, sensors: env.sensors, on: true }
   const steps = [
     envStep,
     ...PLAN.map((p) => ({ label: s[p.key], min: p.min, sensors: p.sensors.filter((x) => available(x, sensorMode) || !runs(p.needs, sensorMode)), on: runs(p.needs, sensorMode) })),
@@ -213,6 +233,7 @@ export function OperatorSetup({ onStart }: { onStart: (setup: Setup) => void }) 
             onChange={setSensorMode}
             options={[
               { id: 'camera-voz', label: s.camVoz, hint: s.camVozHint, icon: ['camera', 'mic'], badge: s.recommended },
+              { id: 'camera', label: s.camera, hint: s.cameraHint, icon: 'camera' },
               { id: 'voz', label: s.voz, hint: s.vozHint, icon: 'mic' },
             ]}
           />

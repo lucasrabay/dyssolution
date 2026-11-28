@@ -2,6 +2,7 @@
 // import the flow; this file wires their callbacks to it.
 
 import type { ReactElement } from 'react'
+import { usesCamera, usesMic } from '../features/assessment/sensors.ts'
 import { CalibrationFlow, EnvironmentCheck } from '../features/session/index.ts'
 import { LexicalModule, PhonologyModule, QuestionnaireModule, RanModule } from '../features/modules/index.ts'
 import { OralReadingModule, SilentReadingModule } from '../features/reading/index.ts'
@@ -20,13 +21,14 @@ export function renderStep(step: StepId, flow: Flow): ReactElement {
     case 'environment':
       return (
         <EnvironmentCheck
-          needsCamera={setup.sensorMode === 'camera-voz'}
-          needsMic={setup.sensorMode !== 'toque'}
+          needsCamera={usesCamera(setup.sensorMode)}
+          needsMic={usesMic(setup.sensorMode)}
           onDone={(r) => flow.complete('environment', r)}
           onFallback={(mode) => {
             flow.downgrade(mode)
             flow.skip('environment', 'permission')
           }}
+          onUseCameraOnly={() => flow.downgrade('camera')}
         />
       )
     case 'calibration':

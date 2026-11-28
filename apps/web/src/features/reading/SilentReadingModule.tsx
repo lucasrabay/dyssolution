@@ -9,6 +9,7 @@ import { fill, useLang } from '../../i18n/index.tsx'
 import { playCue, stopCue } from '../../lib/audio/cues.ts'
 import { Button, Screen } from '../../ui/components.tsx'
 import type { ReadingTextResult, SilentReadingResult } from '../assessment/types.ts'
+import { usesCamera } from '../assessment/sensors.ts'
 import type { ModuleProps } from '../modules/types.ts'
 import { pickTexts, textTitle } from '../texts/index.ts'
 import { LiveReading, type LiveFinish } from './LiveReading.tsx'
@@ -37,7 +38,7 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
   const [prerecorded, setPrerecorded] = useState(false)
   const observer = useObserverOpener()
   const broadcaster = useLazyBroadcaster()
-  const camera = setup.sensorMode === 'camera-voz'
+  const camera = usesCamera(setup.sensorMode)
   const parts = useRef<ReadingTextResult[]>([])
   const items = useRef<PlayItem[]>([])
   const allReal = useRef(true)
