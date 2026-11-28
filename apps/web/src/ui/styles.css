@@ -368,7 +368,7 @@ a:hover { text-decoration-thickness: max(2px, 0.12em); }
 
 /* ------------------------------------------------------------------ reading screen
    One fixed layout for everyone (docs/ux-brief.md §4): ordinary font, 24 pt or
-   more (ReadingSession sets 32 px), 3 to 5 short lines, about 3 cm between
+   more (TextReading sets 32 px), 3 to 5 short lines, about 3 cm between
    lines, white or cream ground, nothing else moving. Not brandable. */
 
 .reading-stage {

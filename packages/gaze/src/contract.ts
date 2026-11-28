@@ -79,10 +79,14 @@ export type Outcome<Measures, Failure> =
 export type GazeFailure = 'check-failed' | 'low-sample-rate' | 'too-few-fixations' | 'line-count-mismatch'
 
 /**
- * Why voice gave no result for a reading aloud.
+ * Why voice gave no result for a reading aloud. The limits are VOICE_LIMITS
+ * in config.ts.
  *
  *   no-microphone  none was available, or permission was refused
- *   no-speech      nothing was heard while the text was on screen
+ *   no-speech      no speech was heard while the text was on screen, or too
+ *                  little to be a reading of it: a cough, a word to someone
+ *                  in the room, or a reader who stopped after a line or two.
+ *                  It does not mean the reader was silent.
  */
 export type VoiceFailure = 'no-microphone' | 'no-speech'
 

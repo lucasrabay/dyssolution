@@ -32,7 +32,12 @@ export function ReadingReplay({ text, title, provenance }: ReadingReplayProps) {
   const { lang } = useLang()
   const [playing, setPlaying] = useState(false)
   const trace = getReadingTrace(text.textId)
-  const m = text.session?.measures ?? null
+  const session = text.session
+  // The gaze numbers exist only when the session could measure them.
+  const measured = session?.gaze.status === 'measured' ? session.gaze.measures : null
+  const m = measured && session
+    ? { fixationCount: measured.fixationCount, meanFixationMs: measured.meanFixationMs, returnSweepCount: session.gazeQuality.lineChangesDetected }
+    : null
   const unassigned = new Set(unassignableLines(text))
   const known = text.lineTimesMs.filter((v): v is number => v !== null && v > 0)
   const maxLine = known.length ? Math.max(...known) : 1

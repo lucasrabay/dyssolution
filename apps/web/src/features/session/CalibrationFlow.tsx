@@ -1,7 +1,9 @@
-// Gaze calibration: 9 dots that "pop" once enough steady frames are in, a
+// Gaze calibration: 13 dots that "pop" once enough steady frames are in, a
 // per-person fit inside each estimator, 5 validation dots scored in degrees
 // (accuracy and precision), and the moving-dot check that says whether lines
-// can be told apart. Every running estimator is calibrated side by side and
+// can be told apart. The dot steps over the words of a text laid out exactly
+// as the readings will be, so the check is made on the lines that are read.
+// Every running estimator is calibrated side by side and
 // the one with the better dot check is kept (docs/decisions/0002). One
 // automatic retry when it fails, then "Continuar só com voz".
 //
@@ -12,12 +14,15 @@ import {
   analyzeRecording,
   analyzeTargetTest,
   buildTargetSteps,
+  CALIBRATION_LIMITS,
   computeValidation,
   DEFAULT_PIPELINE,
   DEFAULT_VERDICT,
+  QUALITY_LIMITS,
   targetAt,
   type GazeSample,
   type Point,
+  type ReadingText,
   type ScreenGeometry,
   type TargetStep,
   type TargetWindow,
@@ -25,8 +30,6 @@ import {
 } from '@dyssolution/gaze'
 import {
   CALIBRATION_POINTS,
-  dotCheckLayout,
-  MIN_EFFECTIVE_HZ,
   PROVIDER_LABELS,
   setTruthTarget,
   toViewport,
@@ -42,20 +45,22 @@ import {
   runningEstimators,
   sessionGeometry,
   setCalibration,
+  setCheck,
   simForced,
   startCandidates,
   startGaze,
   type Estimator,
 } from './engine.ts'
+import { DOT_CHECK_PROBE, measureTextInPlace } from './layout.ts'
 import { useSessionStrings } from './strings.ts'
 import type { CalibrationFlowProps } from './types.ts'
 import './session.css'
 
-/** Accuracy worse than this fails the calibration (research/evidence.md: plan for 2-4°). */
-const MAX_ACCURACY_DEG = 4
+/** Accuracy worse than this fails the calibration. Fixed in the gaze package, with the other limits. */
+const MAX_ACCURACY_DEG = CALIBRATION_LIMITS.maxAccuracyDeg
 const ROWS_NEEDED = 14
-/** The reading layout's line pitch: 32 px font x 2.6 line height. */
-const READING_LINE_PITCH = 83
+/** After fullscreen is granted the viewport takes a moment to reach its new size. */
+const FULLSCREEN_SETTLE_MS = 250
 
 interface Timing {
   settleMs: number
@@ -112,8 +117,10 @@ export function CalibrationFlow(props: CalibrationFlowProps) {
   return <RealCalibration {...props} />
 }
 
-function RealCalibration({ onDone, onFallback }: CalibrationFlowProps) {
+function RealCalibration({ probe, onDone, onFallback }: CalibrationFlowProps) {
   const s = useSessionStrings()
+  const probeRef = useRef(probe)
+  probeRef.current = probe
   const [phase, setPhase] = useState<Phase>({ kind: 'intro', hz: null })
   const [attempts, setAttempts] = useState(0)
   const [ready, setReady] = useState(false)
@@ -153,10 +160,16 @@ function RealCalibration({ onDone, onFallback }: CalibrationFlowProps) {
       const signal = ctl.signal
       setAttempts(attempt)
       try {
-        const outcome = await calibrate(estimators, signal, (stage, dot, popping, note) =>
+        const outcome = await calibrate(estimators, probeRef.current ?? DOT_CHECK_PROBE, signal, (stage, dot, popping, note) =>
           setPhase({ kind: 'running', stage, dot, popping, note }),
         )
         if (signal.aborted) return
+        // Pass or fail, the session's record reports how the dot check ended.
+        setCheck({
+          estimator: outcome.estimator ? contractEstimator(outcome.estimator) : null,
+          correctLinePct: outcome.correctLinePct,
+          passed: outcome.passed,
+        })
         if (!outcome.passed && attempt < 2) {
           setPhase({ kind: 'running', stage: 'calibrate', dot: null, popping: false, note: s.calRetrying })
           await sleep(1500, signal)
@@ -171,8 +184,13 @@ function RealCalibration({ onDone, onFallback }: CalibrationFlowProps) {
     [s.calRetrying],
   )
 
-  const begin = () => {
-    void document.documentElement.requestFullscreen?.().catch(() => undefined)
+  const begin = async () => {
+    // The dots are placed by the size of the viewport, so it has to have its
+    // fullscreen size before the first one is shown.
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      const entered = await document.documentElement.requestFullscreen().then(() => true, () => false)
+      if (entered) await new Promise((resolve) => setTimeout(resolve, FULLSCREEN_SETTLE_MS))
+    }
     void run(1)
   }
 
@@ -204,7 +222,7 @@ function RealCalibration({ onDone, onFallback }: CalibrationFlowProps) {
   }
 
   if (phase.kind === 'intro') {
-    const slow = phase.hz !== null && phase.hz < MIN_EFFECTIVE_HZ
+    const slow = phase.hz !== null && phase.hz < QUALITY_LIMITS.minSamplesPerSecond
     return (
       <div className="sess-cal-stage">
         <div className="sess-cal-card">
@@ -296,11 +314,12 @@ interface Trial {
 }
 
 function validationPasses(v: ValidationResult | null): boolean {
-  return !!v && v.accuracyDeg !== null && v.pointsUsed >= 4 && v.accuracyDeg <= MAX_ACCURACY_DEG
+  return !!v && v.accuracyDeg !== null && v.pointsUsed >= CALIBRATION_LIMITS.minValidationPoints && v.accuracyDeg <= MAX_ACCURACY_DEG
 }
 
+/** A dot check that could not be scored has not shown that lines can be told apart, so it does not pass. */
 function linesPass(t: Trial): boolean {
-  return t.correctLinePct === null || t.correctLinePct >= DEFAULT_VERDICT.minCorrectLinePct
+  return t.correctLinePct !== null && t.correctLinePct >= DEFAULT_VERDICT.minCorrectLinePct
 }
 
 /** Better first: right-line share, then accuracy. A dot check that could not be scored ranks last. */
@@ -324,7 +343,7 @@ async function recordEach(estimators: readonly Estimator[], run: () => Promise<v
 }
 
 /** The whole measurement: calibration dots, fit, validation, dot check, choice of estimator. */
-async function calibrate(estimators: readonly Estimator[], signal: AbortSignal, show: Show): Promise<Outcome> {
+async function calibrate(estimators: readonly Estimator[], probe: ReadingText, signal: AbortSignal, show: Show): Promise<Outcome> {
   const timing = simForced() ? SIM_TIMING : REAL_TIMING
   const width = window.innerWidth
   const height = window.innerHeight
@@ -416,10 +435,10 @@ async function calibrate(estimators: readonly Estimator[], signal: AbortSignal, 
     const validated = trials.filter((t) => validationPasses(t.validation))
     if (validated.length === 0) return fail('accuracy', [...trials].sort(compareTrials)[0])
 
-    // 3. Dot check: a dot that steps along text-like lines, like a reader.
-    const layout = dotCheckLayout({
-      width, height, lines: 4, wordsPerLine: 6, linePitch: READING_LINE_PITCH, columnWidth: Math.min(700, width - 160),
-    })
+    // 3. Dot check: a dot that steps over the words of the probe text, laid
+    // out as the readings will be, the way a reader's eyes would.
+    const layout = await measureTextInPlace(probe)
+    if (layout.words.length === 0) return fail('lines', [...validated].sort(compareTrials)[0])
     show('dotcheck', null, false, null)
     await sleep(1200, signal)
     const t0 = performance.now() + 600

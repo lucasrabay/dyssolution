@@ -67,8 +67,8 @@ export function playPrerecorded(opts: { speed?: number; broadcast?: boolean; lan
 export function prerecordedOralResult(sess: PrerecordedSession): OralReadingResult {
   const texts = sess.texts.map(({ trace, session }) => {
     rememberTrace(trace)
-    return textResult({ trace, session, sessionLineTimes: session.measures.dwellPerLineMs })
+    return textResult({ trace, session, sessionLineTimes: session.gaze.status === 'measured' ? session.gaze.measures.lineDwellMs : null })
   })
   const durationMs = sess.texts.reduce((sum, { trace }) => sum + trace.durationMs, 0)
-  return { provenance: 'simulado', startedAt: sess.texts[0].session.startedAt, durationMs, texts }
+  return { provenance: 'simulado', startedAt: sess.startedAt, durationMs, texts }
 }
