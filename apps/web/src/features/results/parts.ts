@@ -4,7 +4,7 @@ import { fill, type Lang } from '../../i18n/index.tsx'
 import type { AssessmentRecord } from '../assessment/types.ts'
 import { num } from './format.ts'
 import { QUALITY } from './references.ts'
-import type { InconclusiveReason, QualityItem } from './scoring.ts'
+import { sessionLinePct, type InconclusiveReason, type QualityItem } from './scoring.ts'
 import type { ResultStrings } from './strings.ts'
 
 /** Why a reading could not be measured, in plain words with its numbers. */
@@ -19,7 +19,7 @@ export function reasonText(r: InconclusiveReason, record: AssessmentRecord, t: R
     case 'camera':
       return t.reason_camera
     case 'lines':
-      return fill(t.reason_lines, { pct: num(record.modules.silentReading?.assignableLinePct ?? 0, 0, lang), min: QUALITY.linesMinPct })
+      return fill(t.reason_lines, { pct: num(sessionLinePct(record) ?? 0, 0, lang), min: QUALITY.linesMinPct })
     case 'too-few-modules':
       return t.reason_too_few
   }

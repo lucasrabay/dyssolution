@@ -13,6 +13,7 @@ export type {
   TextReadingProps,
   ReadingSessionProps,
   CalibrationFlowProps,
+  CalibrationFailure,
   EnvironmentCheckProps,
 } from './types.ts'
 /** A request in, a record out: the contract's component. */

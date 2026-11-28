@@ -76,6 +76,26 @@ export interface CalibrationFlowProps {
   onDone: (result: CalibrationResult) => void
   /** The operator chose "Continuar só com voz" after a failed calibration. */
   onFallback: () => void
+  /** Both rounds failed: what each one measured, so it can be kept (measures only). */
+  onFailed?: (rounds: CalibrationFailure[]) => void
+}
+
+/** One failed calibration round, as measured. Measures only: no image, no gaze samples. */
+export interface CalibrationFailure {
+  attempt: number
+  /** 'fit': the frames could not be used; 'accuracy': error on the check dots above the limit; 'lines': the moving-dot check missed the line too often. */
+  reason: 'fit' | 'accuracy' | 'lines' | null
+  estimator: string | null
+  compared: number
+  accuracyDeg: number | null
+  precisionDeg: number | null
+  accuracyXDeg: number | null
+  accuracyYDeg: number | null
+  correctLinePct: number | null
+  effectiveHz: number | null
+  pointsUsed: number
+  screenWidthCm: number
+  distanceCm: number
 }
 
 export interface EnvironmentCheckProps {

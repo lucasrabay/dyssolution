@@ -100,4 +100,11 @@ describe('shouldAutoSave', () => {
     expect(canSave('?save=1', false)).toBe(true)
     expect(canSave('?save=0', true)).toBe(false)
   })
+  it('carries the failed calibration rounds, measures only', () => {
+    const round = { attempt: 1, reason: 'accuracy' as const, estimator: 'mediapipe', compared: 1, accuracyDeg: 5.2, precisionDeg: 0.4, accuracyXDeg: 3.1, accuracyYDeg: 4.0, correctLinePct: null, effectiveHz: 29, pointsUsed: 5, screenWidthCm: 30, distanceCm: 60 }
+    const file = buildSessionFile(DEMO_RECORD, null, DEVICE, new Date('2026-11-28T15:00:00Z'), 'full', [round, { ...round, attempt: 2 }])
+    expect(file.calibrationFailures.map((r) => r.attempt)).toEqual([1, 2])
+    expect(JSON.stringify(file.calibrationFailures)).not.toMatch(/samples|image|video|audio/)
+    expect(buildSessionFile(DEMO_RECORD, null, DEVICE, new Date()).calibrationFailures).toEqual([])
+  })
 })

@@ -20,7 +20,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { fill, useLang } from '../../i18n/index.tsx'
 import { playCue, stopCue } from '../../lib/audio/cues.ts'
 import { startVad } from '../../lib/audio/vad.ts'
-import { Button, Screen } from '../../ui/components.tsx'
+import { Button, Screen, OperatorTools } from '../../ui/components.tsx'
 import type { OralReadingResult, Provenance, ReadingTextResult } from '../assessment/types.ts'
 import { usesCamera } from '../assessment/sensors.ts'
 import type { ModuleProps } from '../modules/types.ts'
@@ -29,7 +29,7 @@ import { pickTexts, sessionTexts, shortSessionAsked, textTitle } from '../texts/
 import { LiveReading, type LiveFinish, type LiveVoice } from './LiveReading.tsx'
 import { InstantReplay, PrerecordedOverlay } from './Playback.tsx'
 import type { PlayItem } from './player.ts'
-import { mergeScreenResults, textResult } from './result.ts'
+import { lineShare, mergeScreenResults, textResult } from './result.ts'
 import { ComprehensionCheck, PresentationControl, Transition, useLazyBroadcaster, useObserverOpener, useReadingShortcuts } from './shared.tsx'
 import { useReadingStrings } from './strings.ts'
 import { PRIOR_SYLLABLES_PER_SECOND, buildWordMap, measuredRate, type ReadingTrace } from './timeline.ts'
@@ -119,7 +119,15 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
 
   const finishModule = () => {
     const provenance: Provenance = gazeReal.current ? 'real' : 'simulado'
-    onDone({ provenance, startedAt: startedAt.current, durationMs: Math.round(performance.now() - t0.current), texts: results.current })
+    // The measured texts' screens, read or not (a screen never reached counts as no session).
+    const screens = items.flatMap((it, i) => (it.text > 0 && screenResults.current[i] ? [screenResults.current[i]] : []))
+    onDone({
+      provenance,
+      startedAt: startedAt.current,
+      durationMs: Math.round(performance.now() - t0.current),
+      texts: results.current,
+      lineShare: lineShare(screens),
+    })
   }
 
   const onFinish = (item: number) => (f: LiveFinish) => {
@@ -180,6 +188,7 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
     case 'intro':
     case 'mic-asking':
       body = (
+        <>
         <Screen
           title={s.oralTitle}
           lead={s.oralLead}
@@ -188,13 +197,16 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
               <Button onClick={() => void begin()} disabled={phase.k === 'mic-asking'} autoFocus>
                 {s.startWarmup}
               </Button>
-              <Button variant="ghost" onClick={() => onSkip('operator')}>{s.skipModule}</Button>
             </>
           }
         >
           {phase.k === 'mic-asking' && <p className="rd-note" role="status">{s.micAsking}</p>}
-          <PresentationControl onOpen={observer.open} blocked={observer.blocked} />
         </Screen>
+        <OperatorTools>
+          <PresentationControl onOpen={observer.open} blocked={observer.blocked} />
+          <Button variant="ghost" onClick={() => onSkip('operator')}>{s.skipModule}</Button>
+        </OperatorTools>
+        </>
       )
       break
     case 'mic-denied':
@@ -239,9 +251,10 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
       body = (
         <Transition
           message={text === 0 ? (set.short ? s.warmupDoneShort : s.warmupDone) : last ? s.lastDone : s.betweenDone}
-          actions={
+          actions={<Button onClick={() => next(text)}>{s.continue}</Button>}
+          tools={
+            replayItems.length === 0 && !(camera && !last) ? undefined : (
             <>
-              <Button onClick={() => next(text)}>{s.continue}</Button>
               {replayItems.length > 0 && (
                 <Button variant="secondary" onClick={() => setReplay(replayItems)}>
                   {s.replay}
@@ -253,6 +266,7 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
                 </Button>
               )}
             </>
+            )
           }
         />
       )

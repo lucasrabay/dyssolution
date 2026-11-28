@@ -3,7 +3,7 @@
 // after each measured text.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Button, Screen } from '../../ui/components.tsx'
+import { Button, OperatorTools, Screen } from '../../ui/components.tsx'
 import type { ComprehensionQuestion } from '../texts/index.ts'
 import { createBroadcaster, openObserverWindow, type Broadcaster } from './channel.ts'
 
@@ -72,8 +72,11 @@ export function PresentationControl({ onOpen, blocked }: { onOpen: () => void; b
   )
 }
 
-/** "Muito bem!" between texts; the primary action takes focus. */
-export function Transition({ message, actions }: { message: string; actions: ReactNode }) {
+/**
+ * "Muito bem!" between texts; the primary action takes focus. `tools` are the
+ * adult's controls (replay, recalibrate), kept in a closed OperatorTools.
+ */
+export function Transition({ message, actions, tools }: { message: string; actions: ReactNode; tools?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>('.btn-primary')?.focus()
@@ -81,8 +84,9 @@ export function Transition({ message, actions }: { message: string; actions: Rea
   return (
     <div ref={ref} className="rd-transition">
       <Screen title={message} actions={actions}>
-        <div className="rd-check" aria-hidden="true" />
+        <div className="done-check" aria-hidden="true" />
       </Screen>
+      {tools && <OperatorTools>{tools}</OperatorTools>}
     </div>
   )
 }
@@ -95,15 +99,38 @@ export function Transition({ message, actions }: { message: string; actions: Rea
  */
 export function ComprehensionCheck({ question, onAnswer }: { question: ComprehensionQuestion; onAnswer: (correct: boolean) => void }) {
   const s = useReadingStrings()
+  // The number keys answer too, so the whole session runs from the keyboard.
+  const answer = useRef(onAnswer)
+  answer.current = onAnswer
+  const done = useRef(false)
+  const pick = (i: number) => {
+    if (done.current) return
+    done.current = true
+    answer.current(i === question.answer)
+  }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const i = Number(e.key) - 1
+      if (Number.isInteger(i) && i >= 0 && i < question.options.length) {
+        e.preventDefault()
+        pick(i)
+      }
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [question])
   return (
     <Screen title={question.prompt} lead={s.questionLead}>
       <div className="rd-question-options">
         {question.options.map((option, i) => (
-          <Button key={option} variant="secondary" onClick={() => onAnswer(i === question.answer)}>
-            {option}
+          <Button key={option} variant="secondary" onClick={() => pick(i)} className="rd-question-option">
+            <kbd className="rd-question-key" aria-hidden="true">{i + 1}</kbd>
+            <span>{option}</span>
           </Button>
         ))}
       </div>
+      <p className="rd-question-hint">{s.questionKeys}</p>
     </Screen>
   )
 }

@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fill, useLang } from '../../i18n/index.tsx'
 import { playCue, stopCue } from '../../lib/audio/cues.ts'
-import { Button, Screen } from '../../ui/components.tsx'
+import { Button, Screen, OperatorTools } from '../../ui/components.tsx'
 import type { ReadingTextResult, SilentReadingResult } from '../assessment/types.ts'
 import { usesCamera } from '../assessment/sensors.ts'
 import type { ModuleProps } from '../modules/types.ts'
@@ -15,7 +15,7 @@ import { pickTexts, sessionTexts, shortSessionAsked, textTitle } from '../texts/
 import { LiveReading, type LiveFinish } from './LiveReading.tsx'
 import { InstantReplay, PrerecordedOverlay } from './Playback.tsx'
 import type { PlayItem } from './player.ts'
-import { assignableLinePct, mergeScreenResults, textResult } from './result.ts'
+import { assignableLinePct, lineShare, mergeScreenResults, textResult } from './result.ts'
 import { ComprehensionCheck, PresentationControl, Transition, useLazyBroadcaster, useObserverOpener, useReadingShortcuts } from './shared.tsx'
 import { useReadingStrings } from './strings.ts'
 import { rememberTrace } from './traceStore.ts'
@@ -83,6 +83,7 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
       text: r,
       // Counted over the screens: one screen off by a line change voids the joined text's gaze, not the other screens' lines.
       assignableLinePct: assignableLinePct(screens),
+      lineShare: lineShare(screens),
     }
     setPhase({ k: text.question ? 'question' : 'done', result })
   }
@@ -91,6 +92,7 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
   switch (phase.k) {
     case 'intro':
       body = (
+        <>
         <Screen
           title={s.silentTitle}
           lead={s.silentLead}
@@ -109,12 +111,14 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
               >
                 {s.start}
               </Button>
-              <Button variant="ghost" onClick={() => onSkip('operator')}>{s.skipModule}</Button>
             </>
           }
-        >
+        />
+        <OperatorTools>
           <PresentationControl onOpen={observer.open} blocked={observer.blocked} />
-        </Screen>
+          <Button variant="ghost" onClick={() => onSkip('operator')}>{s.skipModule}</Button>
+        </OperatorTools>
+        </>
       )
       break
     case 'reading':
@@ -147,12 +151,8 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
       body = (
         <Transition
           message={s.lastDone}
-          actions={
-            <>
-              <Button onClick={() => onDone(phase.result)}>{s.continue}</Button>
-              <Button variant="secondary" onClick={() => setReplay(items.current.filter(Boolean))}>{s.replay}</Button>
-            </>
-          }
+          actions={<Button onClick={() => onDone(phase.result)}>{s.continue}</Button>}
+          tools={<Button variant="secondary" onClick={() => setReplay(items.current.filter(Boolean))}>{s.replay}</Button>}
         />
       )
       break

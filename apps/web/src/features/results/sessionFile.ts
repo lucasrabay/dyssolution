@@ -13,6 +13,7 @@
 
 import { ASSUMED_SCREEN, CONTRACT_VERSION, type SessionRecord } from '@dyssolution/gaze'
 import type { AssessmentRecord } from '../assessment/types.ts'
+import { sessionRecord, type CalibrationFailure } from '../session/index.ts'
 
 /** Set by Vite at build time (vite.config.ts); absent under the unit tests. */
 declare const __APP_COMMIT__: string | undefined
@@ -59,6 +60,16 @@ export interface SessionFile {
   /** What the result screen was built from: the setup and each step's result. */
   assessment: AssessmentRecord
   device: DeviceInfo
+  /** Calibration rounds that failed in this assessment, as measured (test log T20). Empty when none did. */
+  calibrationFailures: CalibrationFailure[]
+}
+
+/** Failed calibration rounds by assessment start time, until the session file is written. */
+const failedRounds = new Map<string, CalibrationFailure[]>()
+
+/** The failed calibration rounds noted for an assessment. */
+export function calibrationFailuresOf(assessment: AssessmentRecord): CalibrationFailure[] {
+  return failedRounds.get(assessment.startedAt) ?? []
 }
 
 /** The file's content. Pure: everything it needs is passed in. */
@@ -68,6 +79,7 @@ export function buildSessionFile(
   device: DeviceInfo,
   now: Date,
   sessionLength: SessionFile['sessionLength'] = 'full',
+  calibrationFailures: CalibrationFailure[] = [],
 ): SessionFile {
   return {
     format: SESSION_FILE_FORMAT,
@@ -80,6 +92,7 @@ export function buildSessionFile(
     session: session && session.startedAt >= assessment.startedAt ? session : null,
     assessment,
     device,
+    calibrationFailures,
   }
 }
 
@@ -152,4 +165,17 @@ export function downloadSessionFile(file: SessionFile, name: string): void {
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+/**
+ * Both calibration rounds failed: keep what they measured, and, where a
+ * finished session would save itself, save the file now. The session may stop
+ * here, and then nothing else would be kept (test log T20). Named
+ * `…-calibracao.json` so it is not taken for a finished session.
+ */
+export function saveCalibrationFailure(assessment: AssessmentRecord, rounds: CalibrationFailure[]): void {
+  failedRounds.set(assessment.startedAt, rounds)
+  if (!shouldAutoSave(window.location.search, import.meta.env.DEV, assessment)) return
+  const file = buildSessionFile(assessment, sessionRecord(), deviceInfo(), new Date(), 'full', rounds)
+  downloadSessionFile(file, sessionFileName(assessment).replace(/\.json$/, '-calibracao.json'))
 }

@@ -10,6 +10,7 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
   type ButtonHTMLAttributes,
   type ReactNode,
 } from 'react'
@@ -30,6 +31,8 @@ const useS = defineStrings('ui', {
     stepOf: 'Etapa {current} de {total}',
     langLabel: 'Idioma da interface',
     totalTime: 'tempo total de leitura',
+    operatorTools: 'Para quem aplica',
+    holdHint: 'Segure para continuar',
   },
   en: {
     simulated: 'simulated (demo)',
@@ -40,6 +43,8 @@ const useS = defineStrings('ui', {
     stepOf: 'Step {current} of {total}',
     langLabel: 'Interface language',
     totalTime: 'total reading time',
+    operatorTools: 'For the person running it',
+    holdHint: 'Hold to continue',
   },
 })
 
@@ -285,6 +290,80 @@ export function Disclosure({ summary, children, defaultOpen = false }: { summary
   )
 }
 
+/**
+ * Controls for the adult running the session, on a participant screen
+ * (replay, recalibrate, skip, presentation mode). Closed by default, small
+ * and muted, so the reader's screen shows only what the reader needs and
+ * nothing pulls the eyes (docs/ux/usability-review.md, item 2).
+ */
+export function OperatorTools({ children, defaultOpen = false }: { children: ReactNode; defaultOpen?: boolean }) {
+  const s = useS()
+  return (
+    <details className="op-tools" open={defaultOpen}>
+      <summary className="op-tools-summary">
+        <Icon name="person" size={16} /> {s.operatorTools}
+      </summary>
+      <div className="op-tools-body">{children}</div>
+    </details>
+  )
+}
+
+/**
+ * A button that acts only after it is held down for `ms`, with the pointer or
+ * with Enter/Space while focused. For the hand-off to the adult, so a child's
+ * click does not open the result.
+ */
+export function HoldButton({ onDone, children, ms = 1200 }: { onDone: () => void; children: ReactNode; ms?: number }) {
+  const s = useS()
+  const [holding, setHolding] = useState(false)
+  const hintId = useId()
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const done = useRef(onDone)
+  done.current = onDone
+  const start = () => {
+    if (timer.current) return
+    setHolding(true)
+    timer.current = setTimeout(() => {
+      timer.current = null
+      setHolding(false)
+      done.current()
+    }, ms)
+  }
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+    setHolding(false)
+  }
+  useEffect(() => stop, [])
+  return (
+    <button
+      type="button"
+      className="btn btn-secondary hold-btn"
+      data-holding={holding}
+      style={{ ['--hold-ms' as string]: `${ms}ms` }}
+      aria-describedby={hintId}
+      onPointerDown={start}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          start()
+        }
+      }}
+      onKeyUp={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') stop()
+      }}
+      onBlur={stop}
+    >
+      <span className="hold-btn-fill" aria-hidden="true" />
+      <span className="hold-btn-label">{children}</span>
+      <span id={hintId} className="visually-hidden">{s.holdHint}</span>
+    </button>
+  )
+}
+
 /* ------------------------------------------------------------------ choices */
 
 export interface ChoiceOption<T extends string> {
@@ -447,15 +526,26 @@ export function ProgressSteps({
   current,
   labels,
   variant = 'dots',
+  showCount = false,
 }: {
   total: number
   /** Zero-based index of the current step. */
   current: number
   labels?: ReactNode[]
   variant?: 'dots' | 'labeled'
+  /** Also write "Etapa 2 de 4" beside the dots. */
+  showCount?: boolean
 }) {
   const s = useS()
   const text = fill(s.stepOf, { current: Math.min(current + 1, total), total })
+  if (showCount) {
+    return (
+      <div className="progress-count">
+        <ProgressSteps total={total} current={current} labels={labels} variant={variant} />
+        <span aria-hidden="true">{text}</span>
+      </div>
+    )
+  }
   return (
     <ol className={`progress-steps progress-steps--${variant}`} aria-label={text}>
       {Array.from({ length: total }, (_, i) => {

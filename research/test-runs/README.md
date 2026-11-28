@@ -46,6 +46,11 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T16](#t16--short-session-for-trying-the-app-out-lucas) | 11-28 | simulated reader | `?short=1`: one text aloud, one silent | Pass: 7 screens for an adult, was 36 |
 | [T17](#t17--first-real-session-with-a-data-file) | 11-28 | manual, real reader | Full adult session, camera and voice | "Could not be measured", wrongly: 0% of lines shown for 72% |
 | [T18](#t18--usability-walk-at-two-screen-sizes) | 11-28 | automated | Whole flow captured at 1440×900 and 1366×768 | 13 findings; reading screen scrolls at 768 px |
+| [T19](#t19--sober-clinical-ui-changes) | 11-28 | automated | Review items 2–13 implemented, flow re-walked | Pass; awaiting team test |
+| [T20](#t20--team-member-session-calibration-failed-twice) | 11-28 | manual, team member | Real session on the sober-UI branch | Calibration failed twice; cause not recorded |
+| [T21](#t21--calibration-failure-screen-and-file) | 11-28 | automated | Forced calibration failure (`?sim=1&calibracao=falha`) | Pass: plain-words screen, file saved |
+| [T22](#t22--shorter-calibration-retries) | 11-28 | automated | Retry redoes only what failed; rounds stop once lost | Pass: 38 s and 36.5 s (simulated timing) |
+| [T23](#t23--team-member-session-good-calibration-refused-on-the-silent-text) | 11-28 | manual, team member | Real session 17:58, 8–9 anos, camera and voice | "Não foi possível medir" with calibration 2.3°: fixed, now a result without gaze |
 | [T24](#t24--short-session-button-on-setup) | 11-28 | automated | "Sessão curta de teste" button on setup | Pass |
 
 ---
@@ -258,6 +263,80 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 - **Problems:** see `docs/ux/usability-review.md`. The one that touches measurement: **at 1366×768 the reading page is 821 px tall** (the privacy badge under the stage), so it can scroll while the child reads. → open
 - **Files:** `T18-usability-walk/` (`driver.mjs` reruns it: start `npm run dev`, then `node driver.mjs <folder for the screenshots> 1366x768`)
 
+### T19 · Sober, clinical UI changes
+- **Date / build:** 2026-11-28 · branch `product/sober-clinical-ui`
+- **Kind:** automated (headless Chrome, `?sim=1`, 1440×900 and 1280×800), then the team tests by hand
+- **What we did:** re-walked the whole flow after the `docs/ux/usability-review.md` items 2–13 (item 1, the screen size, left out on purpose). Answers were given with the 2 key; the result was opened by holding the button; the operator tools were opened on the calibration and intro screens.
+- **Outcome:**
+  - **Checks:** 142 s, no page errors; `npm run check` 550 tests; `npm run e2e` 4 passed.
+  - **Operator controls:** behind "Para quem aplica" on every participant screen.
+  - **Progress:** "Etapa n de 4" shows between tasks and is hidden over the reading text and the dots.
+  - **Hand-off:** the result opens only after a one-second hold.
+- **Problems:** none in the run; the team's hand test is still to come.
+
+### T20 · Team member session: calibration failed twice
+- **Date / build:** 2026-11-28, about 14:34 · branch `product/sober-clinical-ui` under `npm run dev`
+- **Kind:** manual, team member (adult)
+- **Setup:** camera + voice, MacBook (Apple M5), Chrome
+- **What happened:**
+  - the reader followed the dots;
+  - the app said "Vamos tentar mais uma vez" and ran the calibration again by itself;
+  - after the second round it showed the failure screen ("Vamos tentar de novo");
+  - the reader thought they had done something wrong.
+- **What we know:**
+  - **Pass rules:** a round fails if the camera frames could not be fitted, if the error on the 5 check dots is above 4°, or if the moving-dot check puts the gaze on the right line less than 80% of the time;
+  - **Retry:** the first failure retries automatically; the second shows the screen.
+  - The dev-server log has no errors.
+- **What we don't know:** which of the three reasons it was. The session never reached the result, so no session file was saved. On this branch the degrees are folded under "Para quem aplica", so nobody saw them.
+- **Problems:**
+  - a failure leaves no record;
+  - the failure screen does not say it is not the reader's fault, or what to change;
+  - the automatic retry looks like the reader is being asked to redo it.
+
+  → open
+
+### T21 · Calibration failure screen and file
+- **Date / build:** 2026-11-28 · branch `product/sober-clinical-ui`
+- **Kind:** automated (headless Chrome, `?sim=1&calibracao=falha&save=1`: the simulated gaze ignores the dots)
+- **Outcome:**
+  - **Rounds:** both failed on accuracy (10.7° and 11.0°, limit 4°).
+  - **Between rounds:** "A câmera precisa de mais uma rodada…" now stays 3 s.
+  - **Failure screen:** "Não é culpa sua…", one tip for the reason, and "Para quem aplica: erro de 11,0°…". The details are open.
+  - **File:** `dyssolution-sessao-…-calibracao.json` was saved with both rounds' measures and no samples.
+  - **Checks:** no page errors.
+- **Problems:** none. A real failure under `npm run dev` now leaves this file in Downloads, which answers T20's question next time.
+
+### T22 · Shorter calibration retries
+- **Date / build:** 2026-11-28 · branch `product/sober-clinical-ui`
+- **Kind:** automated (headless Chrome, simulated gaze, so the dots run at simulated speed)
+- **Change:**
+  - **Moving dot missed (`lines`):** the retry redoes only the moving dot; the 13 dots and the check dots are kept.
+  - **No usable face (`fit`):** no automatic retry; the round also stops after 3 dots with no face frame.
+  - **Check dots (`accuracy`):** they stop as soon as the 4° limit cannot be met, even with no error on the dots left.
+- **Outcome:**
+  - **`?sim=1&calibracao=linhas`:** moving dot missed, then only the moving dot again, then passed. 38.0 s; a full second round would add the 13 dots and the check dots, about 20 s here and 35–50 s at real speed.
+  - **`?sim=1&calibracao=falha`:** the check dots stopped after 2 of 5 in both rounds. 36.5 s.
+  - **Checks:** no page errors.
+- **Screen size (asked the same day):** not the cause on a 13" Mac. The estimate since #34 is 29.2 cm against the 30 cm assumed before, which makes the error in degrees about 3% smaller, so passing is slightly easier. Kept.
+
+### T23 · Team member session: good calibration, refused on the silent text
+- **Date / build:** 2026-11-28 17:58 · branch `product/sober-clinical-ui` (before the merge with main)
+- **Kind:** manual, team member, MacBook (Apple M5), 8–9 anos, camera and voice
+- **Outcome:**
+  - **Camera:** good. Calibration 2.3° on the first round, moving dot 85%, 28–30 samples/s.
+  - **Reading aloud:** gaze measured on 6 of 9 screens; the other 3 missed a line change (two) or had too few fixations (one).
+  - **Silent text:** both screens failed the line check (2 of 4 and 1 of 4 line changes). They took 4.8 s and 4.5 s (about 290 words/min against about 180 aloud), and the question was answered wrong, so the text was probably skimmed.
+  - **Result:** "Não foi possível medir: só 0% das linhas" on screen and in the PDF.
+- **Problems:**
+  - **The line gate looked only at the silent text.** → fixed: it pools every line read with the camera, aloud and silent (`sessionLinePct`). Here that is 20 of 46 lines, 43%, still under 50%.
+  - **A good camera session was refused for the line share alone.** → fixed: when the camera and the calibration passed and only the line share fell short, the result leaves the gaze measures out by itself, as "Continuar só com voz" did, and says why in a banner and in the PDF. Gaze still never decides that result. This session now reads "Não encontramos indicadores" on reading speed aloud.
+  - **Branch was behind main:** #37, #41 and #43 (the per-screen line share) were missing. → merged.
+  - **"Não medido: Sem calibração do olhar"** was shown when the gaze was left out though the calibration passed. → fixed: "Medidas do olhar deixadas de fora".
+  - **The line check is all or nothing per screen** (the exact number of line changes). → open, both pairs (decision 0005).
+  - **A fast reader's first line change on a continued screen was dropped** by the 1 s wait for the eyes to arrive (#37). → fixed by #46 (Vitor), folded into this branch: the first line change counts once line 1 has started.
+
+---
+
 ### T24 · Short-session button on setup
 - **Date / build:** 2026-11-28 · branch `product/short-session-button` (numbered after #42's T19–T23)
 - **Kind:** automated (`e2e/short-session-button.spec.ts`, production build, headless Chrome)
@@ -273,6 +352,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 
 | From | Problem | Next step |
 |---|---|---|
+| T20 | Why the team member's calibration failed is unknown | Next failure leaves `…-calibracao.json` (T21): read it |
 | T05 | A reader at 70–80% of the reference speed shows no indicator | Research pair: review the 0.7 cutoff against Brazilian norms |
 | T06 | The simulated dyslexic profile gives too-long fixations (813 ms) | Tune the profile: more, shorter fixations |
 | T05, T06 | Eye–voice span can't be judged with a looped fake microphone | Test with a team member reading aloud |

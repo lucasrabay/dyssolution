@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fill, useLang } from '../../i18n/index.tsx'
 import { useClaims } from '../../i18n/claims.ts'
-import { Button, SimulatedTag } from '../../ui/components.tsx'
+import { Button, SimulatedTag, BrandMark } from '../../ui/components.tsx'
 import type { AssessmentRecord } from '../assessment/types.ts'
 import { lastSessionRecord } from '../session/index.ts'
 import { shortSessionAsked } from '../texts/index.ts'
@@ -17,8 +17,9 @@ import { outcomeOf } from './outcome.ts'
 import { reasonText } from './parts.ts'
 import { reportContent } from './pdfContent.ts'
 import { publishReport } from './reportStore.ts'
-import { scoreRecord, voiceOnlyPossible } from './scoring.ts'
-import { buildSessionFile, canSave, deviceInfo, downloadSessionFile, sessionFileName, shouldAutoSave } from './sessionFile.ts'
+import { QUALITY } from './references.ts'
+import { scoreRecord, sessionLinePct, voiceOnlyByDefault, voiceOnlyPossible } from './scoring.ts'
+import { buildSessionFile, calibrationFailuresOf, canSave, deviceInfo, downloadSessionFile, sessionFileName, shouldAutoSave } from './sessionFile.ts'
 import { useResultStrings } from './strings.ts'
 import { buildPayload, summaryText } from './summary.ts'
 import './results.css'
@@ -69,7 +70,9 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
   const c = useClaims()
   const { lang, setLang } = useLang()
   const record = useDemoSwitch(given)
-  const [voiceOnly, setVoiceOnly] = useState(false)
+  // Lines not followed while the camera was good: the voice-only result is shown first (voiceOnlyByDefault).
+  const linesOnly = useMemo(() => voiceOnlyByDefault(record), [record])
+  const [voiceOnly, setVoiceOnly] = useState(linesOnly)
   const [pdf, setPdf] = useState<PdfState>('idle')
 
   const scored = useMemo(() => scoreRecord(record, { ignoreGaze: voiceOnly }), [record, voiceOnly])
@@ -84,9 +87,9 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
   }, [payload, qrText])
 
   useEffect(() => {
-    setVoiceOnly(false)
+    setVoiceOnly(linesOnly)
     setPdf('idle')
-  }, [record])
+  }, [record, linesOnly])
 
   const simulated = Object.values(record.modules).some((m) => m.provenance === 'simulado')
   // `?short=1`: one text aloud and one silent, cut short. Said on the screen, in the report and in the data file.
@@ -100,7 +103,7 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
   const offerFile = canSave(window.location.search, import.meta.env.DEV)
   const saveFile = useCallback(() => {
     const name = sessionFileName(given)
-    downloadSessionFile(buildSessionFile(given, lastSessionRecord(), deviceInfo(), new Date(), short ? 'short' : 'full'), name)
+    downloadSessionFile(buildSessionFile(given, lastSessionRecord(), deviceInfo(), new Date(), short ? 'short' : 'full', calibrationFailuresOf(given)), name)
     setSavedFile(name)
     return name
   }, [given, short])
@@ -126,6 +129,13 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
 
   return (
     <div className="rs-root rs-clean" data-enter="off">
+      {/* The same header as the PDF report: mark and name, then what this is (docs/ux/usability-review.md, item 8). */}
+      <div className="rs-brandbar">
+        <BrandMark size={28} />
+        <Button variant="ghost" className="rs-lang" onClick={() => setLang(lang === 'pt' ? 'en' : 'pt')} lang={lang === 'pt' ? 'en' : 'pt'}>
+          {t.langToggle}
+        </Button>
+      </div>
       <header className="rs-head">
         <div>
           <p className="rs-kicker">{c.productKind}</p>
@@ -144,9 +154,6 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
             </p>
           )}
         </div>
-        <Button variant="ghost" className="rs-lang" onClick={() => setLang(lang === 'pt' ? 'en' : 'pt')} lang={lang === 'pt' ? 'en' : 'pt'}>
-          {t.langToggle}
-        </Button>
       </header>
 
       <section className={`rs-outcome is-${outcome.kind}`} aria-live="polite">
@@ -187,13 +194,12 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
         {outcome.kind === 'none' && (
           <>
             <p className="rs-outcome-head">{c.noneHeadline}</p>
-            <p className="rs-outcome-sub">{c.noneSub}</p>
           </>
         )}
 
         {voiceOnly && (
           <p className="rs-banner">
-            {t.voiceOnlyBanner}{' '}
+            {linesOnly ? fill(t.voiceOnlyLinesBanner, { pct: Math.round(sessionLinePct(record) ?? 0), min: QUALITY.linesMinPct }) : t.voiceOnlyBanner}{' '}
             <button type="button" className="rs-link" onClick={() => setVoiceOnly(false)}>
               {t.backToInconclusive}
             </button>

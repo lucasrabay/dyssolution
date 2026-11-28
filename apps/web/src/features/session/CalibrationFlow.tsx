@@ -38,7 +38,7 @@ import {
 } from '@dyssolution/gaze/browser'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fill } from '../../i18n/index.tsx'
-import { Button } from '../../ui/components.tsx'
+import { Button, OperatorTools } from '../../ui/components.tsx'
 import {
   chooseEstimator,
   contractEstimator,
@@ -52,10 +52,11 @@ import {
   startGaze,
   type Estimator,
   type ScreenWidthSource,
+  simCalibrationFault,
 } from './engine.ts'
 import { DOT_CHECK_PROBE, measureTextInPlace } from './layout.ts'
 import { useSessionStrings } from './strings.ts'
-import type { CalibrationFlowProps } from './types.ts'
+import type { CalibrationFlowProps, CalibrationFailure } from './types.ts'
 import './session.css'
 
 type SessionStrings = ReturnType<typeof useSessionStrings>
@@ -108,6 +109,8 @@ interface Outcome {
   effectiveHz: number | null
   pointsUsed: number
   geometry: ScreenGeometry
+  /** On a 'lines' failure: the estimators whose check dots passed, so a retry can redo only the moving dot. */
+  validated?: Trial[]
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
@@ -129,8 +132,12 @@ export function CalibrationFlow(props: CalibrationFlowProps) {
   return <RealCalibration {...props} />
 }
 
-function RealCalibration({ probe, onDone, onFallback }: CalibrationFlowProps) {
+function RealCalibration({ probe, onDone, onFallback, onFailed }: CalibrationFlowProps) {
   const s = useSessionStrings()
+  // Every failed round, kept for the session file (onFailed) when both fail.
+  const failures = useRef<CalibrationFailure[]>([])
+  const failedRef = useRef(onFailed)
+  failedRef.current = onFailed
   const probeRef = useRef(probe)
   probeRef.current = probe
   const [phase, setPhase] = useState<Phase>({ kind: 'intro', hz: null })
@@ -163,7 +170,7 @@ function RealCalibration({ probe, onDone, onFallback }: CalibrationFlowProps) {
   }, [])
 
   const run = useCallback(
-    async (attempt: number) => {
+    async (attempt: number, resume: Trial[] | null = null) => {
       const estimators = runningEstimators()
       if (estimators.length === 0) return setPhase({ kind: 'error' })
       abortRef.current?.abort()
@@ -174,6 +181,7 @@ function RealCalibration({ probe, onDone, onFallback }: CalibrationFlowProps) {
       try {
         const outcome = await calibrate(estimators, probeRef.current ?? DOT_CHECK_PROBE, signal, (stage, dot, popping, note) =>
           setPhase({ kind: 'running', stage, dot, popping, note }),
+          resume,
         )
         if (signal.aborted) return
         // Pass or fail, the session's record reports how the dot check ended.
@@ -182,18 +190,44 @@ function RealCalibration({ probe, onDone, onFallback }: CalibrationFlowProps) {
           correctLinePct: outcome.correctLinePct,
           passed: outcome.passed,
         })
-        if (!outcome.passed && attempt < 2) {
-          setPhase({ kind: 'running', stage: 'calibrate', dot: null, popping: false, note: s.calRetrying })
-          await sleep(1500, signal)
-          return run(attempt + 1)
+        if (!outcome.passed) {
+          failures.current.push({
+            attempt,
+            reason: outcome.reason,
+            estimator: outcome.estimator,
+            compared: outcome.compared,
+            accuracyDeg: outcome.accuracyDeg,
+            precisionDeg: outcome.precisionDeg,
+            accuracyXDeg: outcome.accuracyXDeg,
+            accuracyYDeg: outcome.accuracyYDeg,
+            correctLinePct: outcome.correctLinePct,
+            effectiveHz: outcome.effectiveHz,
+            pointsUsed: outcome.pointsUsed,
+            screenWidthCm: outcome.geometry.screenWidthCm,
+            distanceCm: outcome.geometry.distanceCm,
+          })
+        }
+        // The automatic retry redoes only what failed, and never a round that
+        // cannot go better by repeating it:
+        //   'lines'     the dots were fine: only the moving dot again;
+        //   'accuracy'  the fit was off: a full round;
+        //   'fit'       no usable face frames: the light or the position has
+        //               to change first, so straight to the screen with the tip.
+        if (!outcome.passed && attempt < 2 && outcome.reason !== 'fit') {
+          const again = outcome.reason === 'lines' && outcome.validated?.length ? outcome.validated : null
+          setPhase({ kind: 'running', stage: 'calibrate', dot: null, popping: false, note: again ? s.calRetryDotCheck : s.calRetrying })
+          // Long enough to read: it is the only thing on the screen.
+          await sleep(3000, signal)
+          return run(attempt + 1, again)
         }
         setPhase({ kind: 'result', outcome })
+        if (!outcome.passed) failedRef.current?.(failures.current.slice())
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return
         setPhase({ kind: 'error' })
       }
     },
-    [s.calRetrying],
+    [s.calRetrying, s.calRetryDotCheck],
   )
 
   const begin = async () => {
@@ -271,13 +305,36 @@ function RealCalibration({ probe, onDone, onFallback }: CalibrationFlowProps) {
   const deg = (v: number | null) => (v === null ? s.calNotRun : `${v.toFixed(1).replace('.', ',')}°`)
   const failText =
     o.reason === 'fit' ? s.calFailedFit
-    : o.reason === 'accuracy' ? fill(s.calFailedAccuracy, { limit: MAX_ACCURACY_DEG })
-    : o.reason === 'lines' ? fill(s.calFailedLines, { min: DEFAULT_VERDICT.minCorrectLinePct })
+    : o.reason === 'accuracy' ? fill(s.calFailedAccuracy, { value: o.accuracyDeg === null ? '?' : o.accuracyDeg.toFixed(1).replace('.', ','), limit: MAX_ACCURACY_DEG })
+    : o.reason === 'lines' ? fill(s.calFailedLines, { value: o.correctLinePct === null ? '?' : Math.round(o.correctLinePct), min: DEFAULT_VERDICT.minCorrectLinePct })
     : null
+  const tip = o.reason === 'fit' ? s.calTipFit : o.reason === 'accuracy' ? s.calTipAccuracy : o.reason === 'lines' ? s.calTipLines : null
   return (
     <div className="sess-cal-stage sess-cal-stage--result">
       <div className="sess-cal-card sess-cal-card--wide">
-        <h1 className="sess-cal-title">{s.calResultTitle}</h1>
+        {/* The reader sees a plain verdict; the degrees are for the adult (docs/ux/usability-review.md, item 12). */}
+        <h1 className="sess-cal-title">{o.passed ? s.calReadyTitle : s.calRetryTitle}</h1>
+        {o.passed ? (
+          <p className="sess-cal-verdict is-ok" role="status">{s.calPassed}</p>
+        ) : (
+          <>
+            {/* Not the reader's fault, one thing to change, and the reason for the adult, unfolded (test log T20). */}
+            <p className="sess-cal-lead" role="status">{s.calNotYourFault}</p>
+            {tip && <p className="sess-cal-tip">{tip}</p>}
+            {failText && <p className="sess-cal-verdict is-bad">{fill(s.calForAdult, { reason: failText })}</p>}
+          </>
+        )}
+        <div className="sess-cal-actions">
+          {o.passed ? (
+            <Button onClick={() => accept(o)} autoFocus>{s.calContinue}</Button>
+          ) : (
+            <>
+              <Button onClick={() => void run(attempts + 1)} autoFocus>{s.calRedo}</Button>
+              <Button variant="secondary" onClick={onFallback}>{s.useVoiceOnly}</Button>
+            </>
+          )}
+        </div>
+        <OperatorTools defaultOpen={!o.passed}>
         <p className="sess-cal-lead">{s.calResultLead}</p>
         <dl className="sess-metrics">
           <div><dt>{s.calAccuracy}</dt><dd className="sess-metric-big">{deg(o.accuracyDeg)}</dd></div>
@@ -294,23 +351,11 @@ function RealCalibration({ probe, onDone, onFallback }: CalibrationFlowProps) {
           )}
         </dl>
         {simForced() && <p className="sess-cal-foot" role="note">{s.calSimulatedResult}</p>}
-        <p className={`sess-cal-verdict ${o.passed ? 'is-ok' : 'is-bad'}`} role="status">{o.passed ? s.calPassed : failText}</p>
         <p className="sess-cal-foot">
           {fill(SCREEN_NOTE[screenWidthInUse().source](s), { screen: Math.round(o.geometry.screenWidthCm), dist: Math.round(o.geometry.distanceCm) })}
         </p>
-        <div className="sess-cal-actions">
-          {o.passed ? (
-            <>
-              <Button onClick={() => accept(o)} autoFocus>{s.calContinue}</Button>
-              <Button variant="secondary" onClick={() => void run(attempts + 1)}>{s.calRedo}</Button>
-            </>
-          ) : (
-            <>
-              <Button onClick={() => void run(attempts + 1)} autoFocus>{s.calRedo}</Button>
-              <Button variant="secondary" onClick={onFallback}>{s.useVoiceOnly}</Button>
-            </>
-          )}
-        </div>
+        {o.passed && <Button variant="secondary" onClick={() => void run(attempts + 1)}>{s.calRedo}</Button>}
+        </OperatorTools>
       </div>
     </div>
   )
@@ -323,6 +368,19 @@ interface Trial {
   est: Estimator
   validation: ValidationResult | null
   correctLinePct: number | null
+}
+
+/** Calibration dots after which a round with no face frame at all stops. */
+const NO_FACE_STOP_AFTER = 3
+
+/**
+ * Whether the check dots can still pass with `left` dots to go, if every one
+ * of them were used and had no error at all. False means the round is lost.
+ */
+export function canStillPass(v: ValidationResult, left: number): boolean {
+  if (v.pointsUsed + left < CALIBRATION_LIMITS.minValidationPoints) return false
+  const sum = (v.accuracyDeg ?? 0) * v.pointsUsed
+  return sum <= MAX_ACCURACY_DEG * (v.pointsUsed + left)
 }
 
 function validationPasses(v: ValidationResult | null): boolean {
@@ -343,11 +401,14 @@ function compareTrials(a: Trial, b: Trial): number {
 }
 
 /** Collects each estimator's samples while `run` goes. */
-async function recordEach(estimators: readonly Estimator[], run: () => Promise<void>): Promise<Map<Estimator, GazeSample[]>> {
+async function recordEach(
+  estimators: readonly Estimator[],
+  run: (soFar: ReadonlyMap<Estimator, GazeSample[]>) => Promise<void>,
+): Promise<Map<Estimator, GazeSample[]>> {
   const samples = new Map<Estimator, GazeSample[]>(estimators.map((e) => [e, []]))
   const offs = estimators.map((e) => e.onSample((smp) => samples.get(e)?.push(smp)))
   try {
-    await run()
+    await run(samples)
     return samples
   } finally {
     offs.forEach((off) => off())
@@ -355,7 +416,14 @@ async function recordEach(estimators: readonly Estimator[], run: () => Promise<v
 }
 
 /** The whole measurement: calibration dots, fit, validation, dot check, choice of estimator. */
-async function calibrate(estimators: readonly Estimator[], probe: ReadingText, signal: AbortSignal, show: Show): Promise<Outcome> {
+async function calibrate(
+  estimators: readonly Estimator[],
+  probe: ReadingText,
+  signal: AbortSignal,
+  show: Show,
+  /** Estimators fitted and validated in the round before: only the moving-dot check runs again. */
+  resume: Trial[] | null = null,
+): Promise<Outcome> {
   const timing = simForced() ? SIM_TIMING : REAL_TIMING
   const width = window.innerWidth
   const height = window.innerHeight
@@ -363,10 +431,13 @@ async function calibrate(estimators: readonly Estimator[], probe: ReadingText, s
   const center = { x: width / 2, y: height / 2 }
   const pop = prefersReducedMotion() ? 120 : 260
   // Where the eyes should be now. Only the simulated estimator reads it.
-  const target = (dot: Point | null) => setTruthTarget(dot)
-  setCalibration(null)
+  const fault = simCalibrationFault()
+  const target = (dot: Point | null) => setTruthTarget(fault === 'falha' ? null : dot)
+  // `?sim=1&calibracao=linhas`: the moving dot is missed on the first round only.
+  const dotTarget = (dot: Point | null) => setTruthTarget(fault === 'falha' || (fault === 'linhas' && !resume) ? null : dot)
+  if (!resume) setCalibration(null)
 
-  const fail = (reason: Outcome['reason'], best: Trial | null): Outcome => ({
+  const fail = (reason: Outcome['reason'], best: Trial | null, validated?: Trial[]): Outcome => ({
     passed: false,
     reason,
     estimator: best?.est.id ?? null,
@@ -379,12 +450,15 @@ async function calibrate(estimators: readonly Estimator[], probe: ReadingText, s
     effectiveHz: (best?.est ?? estimators[0]).effectiveHz(),
     pointsUsed: best?.validation?.pointsUsed ?? 0,
     geometry,
+    validated,
   })
 
-  try {
+  /** Steps 1 and 2: the calibration dots and the check dots. The validated trials, or the failed outcome. */
+  async function fitAndValidate(): Promise<Trial[] | Outcome> {
     // 1. Calibration dots: every estimator pairs its frames with the dot while the eyes rest on it.
     let collecting: Point | null = null
     let leadFrames = 0
+    let dotsDone = 0
     const lead = estimators[0]
     const offs = estimators.map((e) =>
       e.onSample((smp) => {
@@ -411,6 +485,10 @@ async function calibrate(estimators: readonly Estimator[], probe: ReadingText, s
         collecting = null
         show('calibrate', dot, true, null)
         await sleep(pop, signal)
+        // No usable face frame on the first dots: the fit cannot work, so stop
+        // here rather than run all 13 (the tip on the screen says what to change).
+        dotsDone += 1
+        if (dotsDone === NO_FACE_STOP_AFTER && leadFrames === 0) return fail('fit', null)
       }
     } finally {
       collecting = null
@@ -425,8 +503,9 @@ async function calibrate(estimators: readonly Estimator[], probe: ReadingText, s
 
     // 2. Validation dots: predicted gaze against known targets, in degrees.
     const windows: TargetWindow[] = []
-    const valSamples = await recordEach(fitted, async () => {
-      for (const v of VALIDATION_POINTS) {
+    let hopeless = false
+    const valSamples = await recordEach(fitted, async (soFar) => {
+      for (const [i, v] of VALIDATION_POINTS.entries()) {
         const dot = toViewport(v, width, height)
         show('validate', dot, false, null)
         target(dot)
@@ -436,6 +515,12 @@ async function calibrate(estimators: readonly Estimator[], probe: ReadingText, s
         windows.push({ ...dot, tStart, tEnd: performance.now() })
         show('validate', dot, true, null)
         await sleep(pop, signal)
+        // Stop as soon as no estimator can pass any more, even with no error on the dots left.
+        const left = VALIDATION_POINTS.length - i - 1
+        if (left > 0 && fitted.every((e) => !canStillPass(computeValidation(soFar.get(e) ?? [], windows, geometry, center), left))) {
+          hopeless = true
+          break
+        }
       }
     })
     target(null)
@@ -444,13 +529,19 @@ async function calibrate(estimators: readonly Estimator[], probe: ReadingText, s
       validation: computeValidation(valSamples.get(est) ?? [], windows, geometry, center),
       correctLinePct: null,
     }))
-    const validated = trials.filter((t) => validationPasses(t.validation))
+    const validated = hopeless ? [] : trials.filter((t) => validationPasses(t.validation))
     if (validated.length === 0) return fail('accuracy', [...trials].sort(compareTrials)[0])
+    return validated
+  }
+
+  try {
+    const validated = resume ? resume.map((t) => ({ ...t, correctLinePct: null })) : await fitAndValidate()
+    if (!Array.isArray(validated)) return validated
 
     // 3. Dot check: a dot that steps over the words of the probe text, laid
     // out as the readings will be, the way a reader's eyes would.
     const layout = await measureTextInPlace(probe)
-    if (layout.words.length === 0) return fail('lines', [...validated].sort(compareTrials)[0])
+    if (layout.words.length === 0) return fail('lines', [...validated].sort(compareTrials)[0], validated)
     show('dotcheck', null, false, null)
     await sleep(1200, signal)
     const t0 = performance.now() + 600
@@ -466,7 +557,7 @@ async function calibrate(estimators: readonly Estimator[], probe: ReadingText, s
         if (step && step !== shown) {
           shown = step
           show('dotcheck', { x: step.x, y: step.y }, false, null)
-          target({ x: step.x, y: step.y })
+          dotTarget({ x: step.x, y: step.y })
         }
       }
     })
@@ -480,7 +571,7 @@ async function calibrate(estimators: readonly Estimator[], probe: ReadingText, s
     // 4. Keep the best estimator that separates the lines; the others stop.
     const ranked = [...validated].sort(compareTrials)
     const winner = ranked.find(linesPass)
-    if (!winner) return fail('lines', ranked[0])
+    if (!winner) return fail('lines', ranked[0], validated)
     const v = winner.validation as ValidationResult
     const outcome: Outcome = {
       passed: true,

@@ -485,3 +485,34 @@ a:hover { text-decoration-thickness: max(2px, 0.12em); }
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
 }
+
+/* Controls for the adult on a participant screen (OperatorTools): closed,
+   small and muted, below everything the reader needs. */
+.op-tools { margin: var(--space-5) auto 0; max-width: 34rem; width: 100%; text-align: center; color: var(--color-muted); font-size: 0.875rem; }
+.op-tools-summary { display: inline-flex; align-items: center; gap: var(--space-1); cursor: pointer; list-style: none; padding: var(--space-1) var(--space-2); border-radius: var(--radius); }
+.op-tools-summary::-webkit-details-marker { display: none; }
+.op-tools-summary:hover { color: var(--color-text); }
+.op-tools-summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.op-tools[open] .op-tools-summary { color: var(--color-text); }
+.op-tools-body { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius); background: var(--color-surface); }
+.op-tools-body { text-align: left; }
+.op-tools-body .rd-presentation, .op-tools-body .sess-metrics, .op-tools-body p { margin: 0; padding: 0; border: 0; flex-basis: 100%; }
+.op-tools-body .sess-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2) var(--space-4); }
+
+/* Hold to continue: a quiet fill shows the hold, nothing else moves. */
+.hold-btn { position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; }
+.hold-btn-fill { position: absolute; inset: 0; background: var(--color-accent-soft); transform: scaleX(0); transform-origin: left; }
+.hold-btn[data-holding='true'] .hold-btn-fill { transform: scaleX(1); transition: transform var(--hold-ms) linear; }
+.hold-btn-label { position: relative; }
+
+/* A quiet count of where the session is, on participant screens between
+   tasks. Never over a measurement stage (reading text, calibration dots). */
+.app-progress { display: flex; justify-content: center; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-4) 0; color: var(--color-muted); font-size: 0.875rem; }
+.app:has(.reading-stage, .sess-cal-stage[data-stage], .rd-overlay) .app-progress { display: none; }
+
+/* "Done": the one quiet check used between texts and at the end of the session. */
+.done-check { width: 72px; height: 72px; margin: 0 auto; border-radius: 50%; background: var(--color-accent-soft); position: relative; animation: done-pop 420ms var(--ease) both; }
+.done-check::after { content: ''; position: absolute; left: 25px; top: 18px; width: 18px; height: 30px; border: solid var(--color-accent); border-width: 0 5px 5px 0; transform: rotate(45deg); }
+@keyframes done-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .done-check { animation: none; } }
+.progress-count { display: inline-flex; align-items: center; gap: var(--space-3); }
