@@ -9,7 +9,7 @@ test('the short-session button starts a short session, the main button a full on
   const expectClean = await watch(page, baseURL!)
 
   await page.goto('/?sim=1')
-  await expect(page.getByText('Não vale como resultado.')).toBeVisible()
+  await expect(page.getByText('Para testar o aplicativo', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: 'Sessão curta de teste' }).click()
   await expect(page.getByRole('heading', { name: 'Consentimento' })).toBeVisible()
   expect(new URL(page.url()).searchParams.get('short')).toBe('1')
