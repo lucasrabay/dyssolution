@@ -1,93 +1,84 @@
-# 0006. Three age bands, each with its own texts and its own yardstick
+# 0006. Reading texts by school year, long enough to measure, over screens of 3 to 5 lines
 
 Date: 2026-11-28 · Status: proposed, needs one reviewer from each pair
 
 ## Context
 
-The product could be offered to children, adults and older people. Eye movements during reading change sharply with age even without any reading difficulty, so one text and one cutoff cannot serve everyone.
-- In 1st grade the mean fixation lasts 519 ms and in 2nd grade 349 ms (Strandberg 2023).
-- A younger typical reader looks like an older dyslexic one.
+Two versions of the reading texts existed.
 
-We have to say which ages the product serves and what each reads.
+- **The first UX build:**
+  - bands 6–9, 10–17 and 18+;
+  - each text on one screen of 3 to 5 lines: about 16 words for 6–9 and about 35 for adults;
+  - 1º and 2º ano included, in CAIXA ALTA under 8.
+- **The research** (research/findings/D-E-test-text.md) asked for:
+  - about 46 words per text for children and about 230–265 for adults;
+  - 1º and 2º ano left out;
+  - comparison within a school year.
+
+The UX build had what the research also supports:
+- 3 to 5 lines per screen;
+- three oral texts scored by their median;
+- one silent text kept apart.
+
+Eye movements change sharply with school year even without any difficulty: the mean fixation is 519 ms in 1st grade and 349 ms in 2nd (Strandberg 2023).
 
 ## Decision
 
-Three bands. Each has its own 3 fixed test texts, one warm-up text and its own yardstick.
+Keep the UX build's structure, and change what the research changes.
 
-| Band | Who | Texts | Yardstick |
-|---|---|---|---|
-| **1. 3rd grade** | 8–9 years | About 46 words, about 10 sentences of about 4.6 words, about 8 lines. Frequent words from LexPorBR Infantil or school textbooks | Provisional cutoff of 65.7 words per minute |
-| **2. 4th and 5th grade** | 9–11 years | Same format, with vocabulary and sentences at the 4th-grade level. Up to about 80 words if reading time must stay near 35–40 s | Provisional cutoffs of 70.9 (4th) and 91.4 (5th) words per minute |
-| **3. Adults** | 18 and over | About 230–265 words, adult vocabulary | **No cutoff exists**: show measures only, no level |
+1. **Screens of 3 to 5 lines** (the layout rule in CLAUDE.md). A measured text can span several screens.
+   - The screens follow each other with no transition and break at the end of a sentence.
+   - They are scored as one text: times, words and lines add up, WCPM is all words over the summed voiced time, and the gaze sessions are joined.
+   - See `mergeScreenResults` in `apps/web/src/features/reading/result.ts`.
+2. **Longer texts:**
 
-**What every band shares:**
-- narrative texts with meaning;
-- the same layout in every session;
-- black type on white;
-- a common font;
-- the median of the 3 test texts.
+   | Set | Who | Words per text | Screens | Longest line |
+   |---|---|---|---|---|
+   | `grade3` | 3º ano | 45–53 | 2–3 | 26 characters |
+   | `grades4to5` | 4º and 5º ano | 45–48 | 2–3 | 32 characters |
+   | `teens` | 6º ano to secondary school | 33–36 | 1 | 40 characters |
+   | `adults` | 18 and over | 230–242 | 8–10 | 44 characters |
 
-**Extra questions for adults:** education level and the language of literacy, besides the questions every reader answers.
+   - The `teens` set keeps the first build's texts. The research does not cover that age, so they were not rewritten.
+3. **The set follows the school year.**
+   - **Setup asks for the school year,** no longer the exact age.
+   - **6–9 band:**
+     - now shown as 8–9, 3º and 4º ano only;
+     - 3º ano (or no year) reads `grade3`;
+     - 4º ano reads `grades4to5`.
+   - **10–17 band:**
+     - 5º ano reads `grades4to5`;
+     - 6º ano on, secondary school or no year reads `teens`.
+   - **The reference:** the results already compare reading speed with the reference for the school year (`referenceYear` in `results/references.ts`). They now get the year.
+4. **1º and 2º ano are not offered.** At that age reading difficulty is mostly not yet being literate: 34–44% of Brazilian children are not literate at the end of 2nd grade. CAIXA ALTA stays in the code for a reader under 8, but setup no longer produces one.
+5. **One question after each measured text,** three options, the answer never shown to the reader. It is recorded as `comprehensionCorrect` on the text's result.
 
-**Out of scope:**
-- **1st and 2nd grade:** reading difficulty there is mostly not yet being literate.
-- **6th to 9th grade:** not researched.
-- **Older adults:** no study supports the product for them.
-
-**This weekend:**
-- only adults of the team are measured;
-- band 2 texts are written first, because that is the product we present;
-- band 3 texts follow if there is time.
+Every set has a warm-up text, three oral texts (median) and one silent text.
 
 ## Why
 
-**Children (bands 1 and 2):**
-- **Separation is published from age 9–10:** 95.6%, internal validation only (Benfatto 2016).
-- **The yardstick moves by grade.** The grade cutoffs above come from oral reading on paper (Cogo-Moreira 2023), so on screen they are provisional.
-- **Grades can be grouped from 4th grade on, not before.** The research answers in [respostas-pesquisa-.md](respostas-pesquisa-.md) (§B2) say:
-  - up to 3rd grade, compare within one grade, because the change from one grade to the next is larger than any group effect;
-  - from 4th to 6th grade, 1–2 grades can be grouped.
-  - That is why 3rd grade stands alone and 4th–5th are one band.
-- **Below 3rd grade the data is unreliable:**
-  - 34–44% of Brazilian children are not literate at the end of 2nd grade;
-  - in an independent Lexplore validation, 16 of 48 beginning readers produced no gaze data.
-
-**Adults (band 3):**
-- **The effect persists:** reading speed g = 1.67 (Franzen 2021, 35 + 32) and total time g = 1.04 (Rossier-Bisaillon 2025, 10 + 14).
-- **The studies disagree** on fixation duration and regressions, and none has more than 35 readers per group.
-- **Low schooling** produces the same pattern without dyslexia: 269 ms fixations and 30.7% regressions (Barnes 2017).
-- **The texts must be longer.**
-  - Adults read silently at 238–260 words per minute (Brysbaert 2019), so a 46-word text gives about 11 s of reading.
-  - The French adult studies used texts of 231–265 words.
-
-**Older adults:**
-- **No study of dyslexia screening by eye tracking in older people was found.**
-- **Ageing itself changes reading:**
-  - older readers skip more, make longer saccades and regress more (Rayner et al. 2006, secondary);
-  - condensed spacing hurts them more, for visual reasons (McGowan et al. 2019).
-- **Uncorrected near vision:** 826 million people worldwide had impaired near vision from uncorrected presbyopia in 2015 (Fricke et al. 2018).
-- **Illiteracy:** in Brazil, 20.3% of people aged 65 and over are illiterate, against 7.0% of everyone aged 15 and over (Censo 2022).
-- **Webcam:** in older adults it served coarse decisions but not fixation points.
-
-**What we chose not to do:**
-- **Children, adults and older people as the three bands:** the older band has no evidence and too many confounders.
-- **One text for every age:** a child's text gives an adult about 11 s of data.
+- **About 46 words** is the length of the reference eye-tracking study (Benfatto 2016).
+- **A single short text errs by about a school year:** 12–18 words per minute with one passage, 5–7 with three. Very short texts also make the start and stop of the stopwatch weigh more.
+- **Adults read about 238–260 words per minute** (Brysbaert 2019), so a 35-word text gave about 8 s of reading.
+- **3 to 5 lines per screen** is what the only webcam reading replication used (Serrano-Carot 2026: 2 to 4 lines). With webcam-quality data, even the best line-assignment algorithm misses about one fixation in five.
+- **Splitting a text into screens** is the only way to have both the length and the 3 to 5 lines.
+- **The question** guards against mind-wandering, which lengthens fixations the way difficulty does (Reichle 2010).
+- **What we chose not to do:**
+  - **8 lines per screen.** The prototype counted line changes correctly with 8 lines on a MacBook but only at 71% on a Windows laptop.
+  - **Older adults.** No study supports the product for them, and uncorrected near vision and low schooling would confound it.
 
 ## Consequences
 
-- **Texts:** product writes 3 test texts and 1 warm-up text per band, and keeps them fixed and matched within the band (same lines, words per line ±1, same spread of word lengths).
-- **Norms:** there are no Brazilian norms for reading on a screen for any band. Band 3 shows no level at all until there is a yardstick, which follows decision 0005 for adults.
-- **Tension with the research answers:**
-  - [respostas-pesquisa-.md](respostas-pesquisa-.md) §0 limits the public to fully literate readers and asks who certifies that;
-  - a 3rd grader is at the edge of that criterion;
-  - if the pairs keep that criterion, band 1 is the first thing to drop.
-- **Lines per screen: open, core decides.**
-  - the research answers propose 3–5 lines per screen with about 3 cm between lines;
-  - the prototype counted line changes correctly with 8 lines at 66 px spacing ([prototype-sessions.md](../../research/findings/prototype-sessions.md));
-  - a band 3 text of about 250 words needs several screens either way.
+- **More reading time.** A child reads three or four short screens per text instead of one. An adult reads 8 to 10 screens per text, about a minute.
+- **Gaze is joined across screens, with two gaps:**
+  - the median fixation of a joined text is null, because it cannot be rebuilt from the screens' medians;
+  - a text with one screen lacking a gaze session gets no gaze record, rather than a partial one.
+- **The demo was rebuilt.** The pre-recorded demo uses the first screen of each `grade3` oral text, and `apps/web/public/demo/prerecorded-session.json` was regenerated.
+- **Human review before real use.** The texts were written for this project and still need a person to review their level and bias before anyone outside the team reads them.
+- **No norms for the screen yet.** There are no Brazilian norms for reading on a screen. The adult band has no reference at all.
 - **Revisit:**
   - before any test with children, which needs ethics approval (CEP) and the guardian's consent;
-  - if the pairs decide to serve older adults;
+  - if the team decides to serve older adults;
   - when the first own norms exist.
 
 Sources and full numbers: [research/findings/D-E-test-text.md](../../research/findings/D-E-test-text.md).

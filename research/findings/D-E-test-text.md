@@ -18,7 +18,7 @@ The test text is **the same for everyone**: fixed, written or reviewed by a pers
 
 - **Personalising adds variance that has nothing to do with reading difficulty.** Interest and prior knowledge change how people read. Texts matched on readability still give different scores. LLMs write above the requested level.
 - **The text is short and narrative**, with meaning, frequent words and no specialised or regional vocabulary.
-- **Each age band has its own 3 texts.** The bands are 3rd grade, 4th–5th grade and adults ([decision 0006](../../docs/decisions/0006-three-age-bands.md)). Children read about 46 words per text and adults about 230–265.
+- **Each set of readers has its own texts,** picked by school year: 3rd grade, 4th–5th grade, 6th grade to secondary school, and adults ([decision 0006](../../docs/decisions/0006-three-age-bands.md)). Children read about 46 words per text and adults about 230–265.
 - **The layout is large and fixed for everyone:**
   - a common font;
   - large type;
@@ -43,15 +43,15 @@ The test text is **the same for everyone**: fixed, written or reviewed by a pers
 3. **The amount:**
    - **Size of a test text, for children:** one paragraph of about 8 lines and 10 sentences, around 46 words, under one minute.
    - **Size for adults:** about 230–265 words. Adults read silently at 238–260 words per minute, so 46 words give only about 11 s of reading.
-   - **Texts per band:** each age band in [decision 0006](../../docs/decisions/0006-three-age-bands.md) has its own texts.
-   - **Number of texts:** 3 test texts, scored by their median, plus one warm-up text used only for calibration.
+   - **Texts per set:** each set in [decision 0006](../../docs/decisions/0006-three-age-bands.md) has its own texts, and a long text is split into screens of 3 to 5 lines that are scored as one text.
+   - **Number of texts:** 3 oral texts scored by their median, 1 silent text, and one warm-up text used only to get used to the screen.
      - With one passage, the measurement error of oral reading speed is 12–18 words per minute. With 3, it is 5–7.
      - The mean gap between 2nd and 3rd grade in a Brazilian sample is about 14 words per minute, so one text errs by about a school year.
    - **Modes:** silent and oral reading never share a text.
    - **Duration:** gaze tasks stay under about 8 minutes in a session of about 20.
 4. **The layout** is the same on every session and in any model training:
-   - **Font:** a common font (Arial, as in the contract example).
-   - **Size:** larger than paper.
+   - **Font:** an ordinary font, not a "dyslexia font". The app uses its reading font at 32 px.
+   - **Size:** 24 px or more, larger than paper.
    - **Letter spacing:** proportional, with word spacing growing with it.
    - **Line spacing and length:** tall line spacing and short lines.
    - **Colour:** black on white. No colour has evidence of helping, cream included; colour only matters for the calibration targets, where high contrast gave better data.
@@ -62,7 +62,7 @@ The test text is **the same for everyone**: fixed, written or reviewed by a pers
      - gaze height could not tell lines apart at 66 px spacing;
      - counting the line changes did, with 8 lines (71–100% right line).
      - So the spacing matters for gaze height, much less for counting.
-   - **Lines per screen are open.** The research answers propose 3–5 lines per screen with about 3 cm between lines. The prototype counted correctly with 8. Core decides, and the texts are written to fit either.
+   - **Lines per screen: 3 to 5,** the layout rule in CLAUDE.md, close to the 2 to 4 of the only webcam reading replication (Serrano-Carot 2026). The prototype counted correctly with 8 lines on a MacBook but only at 71% on a Windows laptop. Texts longer than one screen are split at the end of a sentence.
 6. **The questions before the test.**
    - **Ask:** grade, age, glasses (wears them? wore them now? eye exam in the last 12 months?), Portuguese as the language of literacy, school network (public or private), the guardian's consent.
    - **Optional:** sex, the 5-item adult reading history questionnaire for the guardian.
