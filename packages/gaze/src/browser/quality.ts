@@ -2,6 +2,7 @@
 // used to express errors in degrees. Pure: no DOM. The brightness itself is
 // measured by LumaProbe in camera.ts.
 
+import { ASSUMED_SCREEN } from '../config.ts'
 import type { ScreenGeometry } from '../types.ts'
 import type { FaceBox } from './provider.ts'
 
@@ -13,14 +14,10 @@ import type { FaceBox } from './provider.ts'
 export const FACE_WIDTH_CM = 14
 /** Horizontal field of view assumed for a laptop webcam, degrees. */
 export const ASSUMED_HFOV_DEG = 60
-/** Viewing distance used when it cannot be estimated, cm. */
-export const DEFAULT_DISTANCE_CM = 60
-/**
- * Physical screen width assumed when the operator gives none, cm: a 13 to 14
- * inch laptop. Browsers do not expose the physical size, so every figure in
- * degrees rests on this unless `?screenCm=` is given.
- */
-export const DEFAULT_SCREEN_WIDTH_CM = 30
+/** Viewing distance used when it cannot be estimated, cm (ASSUMED_SCREEN in config.ts). */
+export const DEFAULT_DISTANCE_CM = ASSUMED_SCREEN.distanceCm
+/** Physical screen width used when it was not measured, cm (ASSUMED_SCREEN in config.ts). */
+export const DEFAULT_SCREEN_WIDTH_CM = ASSUMED_SCREEN.widthCm
 
 /**
  * Viewing distance from the face width in the image (a fraction of the image
@@ -75,9 +72,6 @@ export function assessLight(luma: number | null): LightVerdict | null {
   if (luma === null) return null
   return luma < 60 ? 'escuro' : luma > 210 ? 'claro' : 'ok'
 }
-
-/** Effective rate below which calibration is not attempted (research/evidence.md: plan for 15-22 Hz). */
-export const MIN_EFFECTIVE_HZ = 15
 
 export interface GeometryInput {
   screenWidthPx: number

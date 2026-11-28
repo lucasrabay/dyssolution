@@ -12,9 +12,11 @@ import {
   analyzeRecording,
   analyzeTargetTest,
   buildTargetSteps,
+  CALIBRATION_LIMITS,
   computeValidation,
   DEFAULT_PIPELINE,
   DEFAULT_VERDICT,
+  QUALITY_LIMITS,
   targetAt,
   type GazeSample,
   type Point,
@@ -26,7 +28,6 @@ import {
 import {
   CALIBRATION_POINTS,
   dotCheckLayout,
-  MIN_EFFECTIVE_HZ,
   PROVIDER_LABELS,
   setTruthTarget,
   toViewport,
@@ -51,8 +52,8 @@ import { useSessionStrings } from './strings.ts'
 import type { CalibrationFlowProps } from './types.ts'
 import './session.css'
 
-/** Accuracy worse than this fails the calibration (research/evidence.md: plan for 2-4°). */
-const MAX_ACCURACY_DEG = 4
+/** Accuracy worse than this fails the calibration. Fixed in the gaze package, with the other limits. */
+const MAX_ACCURACY_DEG = CALIBRATION_LIMITS.maxAccuracyDeg
 const ROWS_NEEDED = 14
 /** The reading layout's line pitch: 32 px font x 2.6 line height. */
 const READING_LINE_PITCH = 83
@@ -204,7 +205,7 @@ function RealCalibration({ onDone, onFallback }: CalibrationFlowProps) {
   }
 
   if (phase.kind === 'intro') {
-    const slow = phase.hz !== null && phase.hz < MIN_EFFECTIVE_HZ
+    const slow = phase.hz !== null && phase.hz < QUALITY_LIMITS.minSamplesPerSecond
     return (
       <div className="sess-cal-stage">
         <div className="sess-cal-card">
@@ -296,7 +297,7 @@ interface Trial {
 }
 
 function validationPasses(v: ValidationResult | null): boolean {
-  return !!v && v.accuracyDeg !== null && v.pointsUsed >= 4 && v.accuracyDeg <= MAX_ACCURACY_DEG
+  return !!v && v.accuracyDeg !== null && v.pointsUsed >= CALIBRATION_LIMITS.minValidationPoints && v.accuracyDeg <= MAX_ACCURACY_DEG
 }
 
 function linesPass(t: Trial): boolean {

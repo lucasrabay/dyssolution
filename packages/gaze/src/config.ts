@@ -81,6 +81,34 @@ export const DEFAULT_VERDICT: VerdictParams = {
   minCorrectLinePct: 80,
 }
 
+/**
+ * The screen assumed when it was not measured: a 13 to 14 inch laptop at arm's
+ * length. Browsers do not expose the physical size, so every figure in degrees
+ * rests on these unless onboarding measured the width and the camera check
+ * estimated the distance. A record says which were measured (SessionRecord.screen).
+ */
+export const ASSUMED_SCREEN = { widthCm: 30, distanceCm: 60 }
+
+export interface CalibrationLimits {
+  /** Mean error on the validation dots above this fails the calibration, in degrees. */
+  maxAccuracyDeg: number
+  /** ...as does having fewer validation dots than this with enough samples to score. */
+  minValidationPoints: number
+}
+
+/**
+ * When a calibration counts as failed before the dot check is even run. The
+ * dot check itself is judged by DEFAULT_VERDICT.minCorrectLinePct.
+ *
+ * Provisional. The prototype's good sessions were at about 2 degrees; counting
+ * line changes needs no vertical accuracy, so this only screens out a fit that
+ * went wrong altogether.
+ */
+export const CALIBRATION_LIMITS: CalibrationLimits = {
+  maxAccuracyDeg: 4,
+  minValidationPoints: 4,
+}
+
 export interface QualityLimits {
   /** Gaze of a reading gives no result below this many samples per second. */
   minSamplesPerSecond: number
