@@ -157,12 +157,15 @@ export function simForced(): boolean {
 }
 
 /**
- * `?sim=1&calibracao=falha`: the simulated gaze does not follow the dots, so
- * both calibration rounds fail. For seeing and testing the failure screen and
- * the file it saves (test log T17) without a camera.
+ * `?sim=1&calibracao=falha`: the simulated gaze ignores every dot, so both
+ * rounds fail on the check dots. `?sim=1&calibracao=linhas`: it misses only the
+ * moving dot, and only on the first round. For seeing the failure and retry
+ * screens and the file they save (test log T17, T18) without a camera.
  */
-export function simCalibrationFails(): boolean {
-  return simForced() && params().get('calibracao') === 'falha'
+export function simCalibrationFault(): 'falha' | 'linhas' | null {
+  if (!simForced()) return null
+  const v = params().get('calibracao')
+  return v === 'falha' || v === 'linhas' ? v : null
 }
 
 /**

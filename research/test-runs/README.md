@@ -46,6 +46,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T16](#t16--sober-clinical-ui-changes) | 11-28 | automated | Review items 2–13 implemented, flow re-walked | Pass; awaiting team test |
 | [T17](#t17--team-member-session-calibration-failed-twice) | 11-28 | manual, team member | Real session on the sober-UI branch | Calibration failed twice; cause not recorded |
 | [T18](#t18--calibration-failure-screen-and-file) | 11-28 | automated | Forced calibration failure (`?sim=1&calibracao=falha`) | Pass: plain-words screen, file saved |
+| [T19](#t19--shorter-calibration-retries) | 11-28 | automated | Retry redoes only what failed; rounds stop once lost | Pass: 38 s and 36.5 s (simulated timing) |
 ---
 
 ### T01 · Result screen and PDF report (demo records)
@@ -243,6 +244,19 @@ Every test of the app goes here: automated runs, simulated readers, and people t
   - **File:** `dyssolution-sessao-…-calibracao.json` was saved with both rounds' measures and no samples.
   - **Checks:** no page errors.
 - **Problems:** none. A real failure under `npm run dev` now leaves this file in Downloads, which answers T17's question next time.
+
+### T19 · Shorter calibration retries
+- **Date / build:** 2026-11-28 · branch `product/sober-clinical-ui`
+- **Kind:** automated (headless Chrome, simulated gaze, so the dots run at simulated speed)
+- **Change:**
+  - **Moving dot missed (`lines`):** the retry redoes only the moving dot; the 13 dots and the check dots are kept.
+  - **No usable face (`fit`):** no automatic retry; the round also stops after 3 dots with no face frame.
+  - **Check dots (`accuracy`):** they stop as soon as the 4° limit cannot be met, even with no error on the dots left.
+- **Outcome:**
+  - **`?sim=1&calibracao=linhas`:** moving dot missed, then only the moving dot again, then passed. 38.0 s; a full second round would add the 13 dots and the check dots, about 20 s here and 35–50 s at real speed.
+  - **`?sim=1&calibracao=falha`:** the check dots stopped after 2 of 5 in both rounds. 36.5 s.
+  - **Checks:** no page errors.
+- **Screen size (asked the same day):** not the cause on a 13" Mac. The estimate since #34 is 29.2 cm against the 30 cm assumed before, which makes the error in degrees about 3% smaller, so passing is slightly easier. Kept.
 
 ---
 
