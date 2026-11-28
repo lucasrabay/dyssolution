@@ -41,6 +41,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T11](#t11--simulated-reader-after-the-merge-with-main) | 11-28 | simulated reader | Typical vs dyslexic reader on the new reading screen | Pass: 5.3 s vs 19.4 s on screen 1 |
 | [T12](#t12--screen-width-estimate-vitor-pr-34) | 11-28 | automated | Screen width estimated, not assumed | e2e fail: record carries the estimate |
 | [T13](#t13--new-logo-in-the-app-favicon-and-pdf) | 11-28 | automated | New D mark in app, favicon, PDF | Pass, all 4 directions |
+| [T14](#t14--keep-still-and-glasses-notes-vitor) | 11-28 | automated | Keep-still and glasses notes on the camera check | Pass |
 
 ---
 
@@ -190,6 +191,12 @@ Every test of the app goes here: automated runs, simulated readers, and people t
   - **PDF:** the mark sits beside "DYSSOLUTION" in the header.
   - **Checks:** no page errors; `npm run check` 543 tests.
 - **Problems:** none. `docs/ux/brands.html` still shows the old per-direction marks (noted in `docs/ux/logo.md`).
+
+### T14 · Keep-still and glasses notes (Vitor)
+- **Date / build:** 2026-11-28 · PR #38 (reported by the author; CI on merge)
+- **Kind:** automated (headless Chrome, fake camera and microphone)
+- **Outcome:** both notes show on the camera check, real and `?sim=1`, only when the camera is used. `npm run check` 540 tests; CI check and e2e pass.
+- **Problems:** none found. Still to see with a real reader: whether "fique parado" holds through a whole session, and how often readers take their glasses off.
 
 ---
 
