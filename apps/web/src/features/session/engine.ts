@@ -17,6 +17,7 @@
 // screen shows (setTruthTarget). The whole flow then runs on simulated gaze,
 // and every result is labelled 'simulado'.
 
+import type { ScanpathOptions } from '@dyssolution/gaze/testing'
 import type { EstimatorCheck, EstimatorId, GazeSample, ReadingRecord, ScreenGeometry, SessionRecord } from '@dyssolution/gaze'
 import {
   attachStream,
@@ -34,6 +35,7 @@ import {
 } from '@dyssolution/gaze/browser'
 import './providers.ts'
 import { assembleSessionRecord, NO_CHECK } from './record.ts'
+import { estimateScreenWidth, readScreen, type ScreenSizeEstimate } from './screenSize.ts'
 
 export interface GazeCalibration {
   /** The estimator that won the calibration and runs the readings. */
@@ -152,6 +154,19 @@ function params(): URLSearchParams {
 /** `?sim=1`: every gaze step runs on simulated gaze, labelled 'simulado'. */
 export function simForced(): boolean {
   return params().get('sim') === '1'
+}
+
+/**
+ * The simulated reader behind `?sim=1` (demo and tests only, labelled
+ * 'simulado'). `&leitor=dislexia` plays a slow, effortful reader: longer
+ * fixations that grow with word length, refixations and more regressions, as
+ * described for dyslexic readers in the literature. It is a made-up reader, not anyone's data.
+ */
+export function simReader(): ScanpathOptions {
+  if (params().get('leitor') === 'dislexia') {
+    return { fixationMs: [300, 520], saccadeMs: 40, returnSweepMs: 160, regressionProb: 0.3, refixationProb: 0.75, msPerPx: 3 }
+  }
+  return { fixationMs: [300, 420], saccadeMs: 30, returnSweepMs: 50, regressionProb: 0.08 }
 }
 
 /** The estimator the environment check and a first calibration start with. */
@@ -366,6 +381,7 @@ export function noteReading(reading: ReadingRecord): void {
 export function sessionRecord(of: readonly ReadingRecord[] = readings): SessionRecord {
   return assembleSessionRecord({
     startedAt: startedAt ?? new Date().toISOString(),
+    // Measured or given values only: an estimate would hide that it was guessed (contract.ts, SessionRecord.screen).
     screen: { widthCm: screenWidthCm, distanceCm },
     check,
     readings: of,
@@ -408,23 +424,52 @@ export function noteDistanceCm(cm: number | null): void {
 }
 
 /**
+ * The screen's physical width estimated from the platform and its size in CSS
+ * px (./screenSize.ts), or null outside a browser. Approximate: within about 8%
+ * on laptops, more on monitors or when the display scaling was changed.
+ */
+export function estimatedScreen(): ScreenSizeEstimate | null {
+  if (typeof window === 'undefined' || !window.screen) return null
+  return estimateScreenWidth(readScreen())
+}
+
+/**
  * Geometry for degrees. The physical screen width is not exposed by browsers:
- * it is the one measured during onboarding (setScreenWidthCm), or `?screenCm=`,
- * or else assumed (ASSUMED_SCREEN in the gaze package, a 13-14" laptop). The
- * distance is the one estimated from the face width in the environment check,
- * or `?distCm=`, or the assumed one.
+ * it is `?screenCm=`, or the one measured during onboarding (setScreenWidthCm),
+ * or else estimated from the platform and the screen's size in CSS px
+ * (estimatedScreen), and only failing that assumed (ASSUMED_SCREEN in the gaze
+ * package, a 13-14" laptop). The distance is the one estimated from the face
+ * width in the environment check, or `?distCm=`, or the assumed one.
  */
 export function sessionGeometry(): ScreenGeometry {
-  const q = params()
-  const num = (k: string) => {
-    const v = Number(q.get(k))
-    return Number.isFinite(v) && v > 0 ? v : null
-  }
   return screenGeometry({
     screenWidthPx: window.screen.width,
-    screenWidthCm: num('screenCm') ?? screenWidthCm,
-    distanceCm: num('distCm') ?? distanceCm,
+    screenWidthCm: screenWidthInUse().widthCm,
+    distanceCm: urlNumber('distCm') ?? distanceCm,
   })
+}
+
+/**
+ * given      `?screenCm=` in the address
+ * measured   measured during onboarding (setScreenWidthCm)
+ * estimated  estimated from the platform and the screen's size in CSS px
+ * assumed    none of these: ASSUMED_SCREEN of the gaze package is used
+ */
+export type ScreenWidthSource = 'given' | 'measured' | 'estimated' | 'assumed'
+
+/** The screen width the degrees are computed with, and where it came from. Null width means the assumed one. */
+export function screenWidthInUse(): { widthCm: number | null; source: ScreenWidthSource } {
+  const given = urlNumber('screenCm')
+  if (given !== null) return { widthCm: given, source: 'given' }
+  if (screenWidthCm !== null) return { widthCm: screenWidthCm, source: 'measured' }
+  const estimate = estimatedScreen()
+  if (estimate) return { widthCm: estimate.widthCm, source: 'estimated' }
+  return { widthCm: null, source: 'assumed' }
+}
+
+function urlNumber(key: string): number | null {
+  const v = Number(params().get(key))
+  return Number.isFinite(v) && v > 0 ? v : null
 }
 
 if (typeof window !== 'undefined') window.addEventListener('pagehide', releaseGaze)

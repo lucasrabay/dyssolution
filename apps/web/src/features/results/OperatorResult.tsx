@@ -10,6 +10,7 @@ import { useClaims } from '../../i18n/claims.ts'
 import { Button, SimulatedTag } from '../../ui/components.tsx'
 import type { AssessmentRecord } from '../assessment/types.ts'
 import { lastSessionRecord } from '../session/index.ts'
+import { shortSessionAsked } from '../texts/index.ts'
 import { DEMO_RECORD, DEMO_RECORD_INCONCLUSIVE, DEMO_RECORD_LOW } from './demo.ts'
 import { dateLabel, participantLine } from './format.ts'
 import { outcomeOf } from './outcome.ts'
@@ -88,6 +89,8 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
   }, [record])
 
   const simulated = Object.values(record.modules).some((m) => m.provenance === 'simulado')
+  // `?short=1`: one text aloud and one silent, cut short. Said on the screen, in the report and in the data file.
+  const short = shortSessionAsked(window.location.search)
 
   // The session's data as a file on this computer (sessionFile.ts). While
   // developing it is saved by itself when the result appears, so a session is
@@ -97,10 +100,10 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
   const offerFile = canSave(window.location.search, import.meta.env.DEV)
   const saveFile = useCallback(() => {
     const name = sessionFileName(given)
-    downloadSessionFile(buildSessionFile(given, lastSessionRecord(), deviceInfo(), new Date()), name)
+    downloadSessionFile(buildSessionFile(given, lastSessionRecord(), deviceInfo(), new Date(), short ? 'short' : 'full'), name)
     setSavedFile(name)
     return name
-  }, [given])
+  }, [given, short])
   useEffect(() => {
     const already = autoSaved.get(given.startedAt)
     setSavedFile(already ?? null)
@@ -112,7 +115,7 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
     setPdf('busy')
     try {
       const { downloadReportPdf } = await import('./pdfReport.ts')
-      const content = reportContent(record, scored, t, c, lang)
+      const content = reportContent(record, scored, t, c, lang, new Date(), { short })
       await downloadReportPdf(content, qrText, `${t.pdfFile}-${record.startedAt.slice(0, 10)}`)
       setPdf('idle')
     } catch (err) {
@@ -133,6 +136,11 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
           {simulated && (
             <p className="rs-meta">
               <SimulatedTag /> {t.simulatedNote}
+            </p>
+          )}
+          {short && (
+            <p className="rs-meta" data-testid="short-session">
+              {t.shortNote}
             </p>
           )}
         </div>

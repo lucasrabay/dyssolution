@@ -62,13 +62,22 @@ describe('textResult', () => {
 
 describe('assignableLinePct and unassignable lines', () => {
   it('is the share of lines the gaze put a time on', () => {
-    expect(assignableLinePct(session(), 2)).toBe(100)
-    expect(assignableLinePct(session({ lineDwellMs: [2600, null] }), 2)).toBe(50)
-    expect(assignableLinePct(session({ lineDwellMs: [2600, null, 900, 0] }), 4)).toBe(50)
+    expect(assignableLinePct([{ session: session(), lineCount: 2 }])).toBe(100)
+    expect(assignableLinePct([{ session: session({ lineDwellMs: [2600, null] }), lineCount: 2 }])).toBe(50)
+    expect(assignableLinePct([{ session: session({ lineDwellMs: [2600, null, 900, 0] }), lineCount: 4 }])).toBe(50)
   })
   it('is zero when the gaze could not be measured, and unknown without a session', () => {
-    expect(assignableLinePct(unmeasured(), 2)).toBe(0)
-    expect(assignableLinePct(null, 2)).toBeNull()
+    expect(assignableLinePct([{ session: unmeasured(), lineCount: 2 }])).toBe(0)
+    expect(assignableLinePct([{ session: null, lineCount: 2 }])).toBeNull()
+    expect(assignableLinePct([])).toBeNull()
+  })
+  it('counts the lines of the screens that were measured when another screen was not', () => {
+    // A text over nine screens of four lines; two screens were off by one line
+    // change. The joined text has no gaze result, but 28 of its 36 lines were timed.
+    const four = { lineDwellMs: [1500, 1400, 1600, 1300] }
+    const screens = Array.from({ length: 9 }, (_, i) => ({ session: i === 0 || i === 6 ? unmeasured() : session(four), lineCount: 4 }))
+    expect(mergeReadings('t', screens.map((s) => s.session)).gaze.status).toBe('not-measurable')
+    expect(assignableLinePct(screens)).toBe(78)
   })
   it('marks lines with no time', () => {
     expect(unassignableLines({ lineCount: 3, lineTimesMs: [100, null, 0] })).toEqual([1, 2])

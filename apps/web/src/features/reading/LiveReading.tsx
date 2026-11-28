@@ -44,6 +44,11 @@ export interface LiveReadingProps {
   voice: LiveVoice | null
   broadcaster: Broadcaster
   meta: Pick<TextMessage, 'title' | 'role' | 'index' | 'count'>
+  /**
+   * True for a screen that continues the text of the screen before it: it
+   * follows with no stop, so no dot is shown before it (decision 0006).
+   */
+  continuation?: boolean
   onFinish: (f: LiveFinish) => void
   /**
    * No longer called. A reading is not cut short when the gaze is lost: the
@@ -52,7 +57,7 @@ export interface LiveReadingProps {
   onUnmeasurable?: (reason: string) => void
 }
 
-export function LiveReading({ text, kind, camera, voice, broadcaster, meta, onFinish }: LiveReadingProps) {
+export function LiveReading({ text, kind, camera, voice, broadcaster, meta, continuation = false, onFinish }: LiveReadingProps) {
   const startRef = useRef<number | null>(null)
   const layoutRef = useRef<{ layout: TextLayout; block: { width: number; height: number } } | null>(null)
   const gazeRef = useRef<TraceGaze[]>([])
@@ -153,6 +158,7 @@ export function LiveReading({ text, kind, camera, voice, broadcaster, meta, onFi
       text={text}
       mode={kind === 'oral' ? 'aloud' : 'silent'}
       voice={voice ? { t0: voice.t0, segments: voice.vad.segments } : null}
+      startMarker={!continuation}
       onLayout={onLayout}
       onLiveGaze={onLiveGaze}
       onDone={finish}

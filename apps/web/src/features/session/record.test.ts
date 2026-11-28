@@ -77,6 +77,26 @@ describe('readingRecord', () => {
     expect(r.gaze.status).toBe('measured')
   })
 
+  it('gives a screen that continues a text more time for the eyes to arrive', () => {
+    // No dot before this screen: the eyes are still at the end of the screen
+    // before (far right) and reach the first word 0.8 s after the text appears.
+    const rng = mulberry32(5)
+    const plan = planReadingScanpath(LAYOUT, rng, { t0: START + 800, fixationMs: [200, 320], saccadeMs: 30, returnSweepMs: 50, regressionProb: 0.1 })
+    const arriving = Array.from({ length: 23 }, (_, i) => ({ t: START + 10 + i * 33, x: 650, y: 350 }))
+    const samples = [...arriving, ...sampleScanpath(plan.fixations, rng, { hz: 30, noisePx: 6, timeJitterMs: 2 })]
+    const endT = plan.fixations[plan.fixations.length - 1].tEnd + 300
+    const gaze: RecordedGaze = { samples, layout: LAYOUT, geometry: G, accuracyDeg: 1.9, checkPassed: true }
+
+    // Held to the grace of a reading that starts on the first word, the arrival counts as a line change.
+    const strict = readingRecord({ text: TEXT, mode: 'silent', startT: START, endT, gaze })
+    expect(strict.gazeQuality.lineChangesDetected).toBe(4)
+    expect(strict.gaze).toEqual({ status: 'not-measurable', reasons: ['line-count-mismatch'] })
+
+    const continued = readingRecord({ text: TEXT, mode: 'silent', startT: START, endT, gaze: { ...gaze, startGraceMs: 1000 } })
+    expect(continued.gazeQuality.lineChangesDetected).toBe(3)
+    expect(continued.gaze.status).toBe('measured')
+  })
+
   describe('aloud', () => {
     // The detector has been listening since 4 s before the text appeared.
     const T0 = START - 4000

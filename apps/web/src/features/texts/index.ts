@@ -13,5 +13,6 @@ export {
   type ComprehensionQuestion,
 } from './texts.ts'
 export { pickTexts, textSetFor, textsForSet, usesCapitals, toCapitals, textTitle, baseTextId, CAPITALS_SUFFIX } from './pick.ts'
+export { sessionTexts, shortTexts, shortSessionAsked, SHORT_MAX_SCREENS, type SessionText, type SessionTexts } from './short.ts'
 export { validateText, textWords, DEFAULT_LIMITS, type TextLimits, type TextCheck } from './validate.ts'
 export { countSyllables, lineSyllables } from './syllables.ts'

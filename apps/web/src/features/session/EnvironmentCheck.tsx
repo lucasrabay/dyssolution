@@ -13,7 +13,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { fill } from '../../i18n/index.tsx'
 import { startVad, type Vad } from '../../lib/audio/vad.ts'
-import { Button, Screen } from '../../ui/components.tsx'
+import { Button, Icon, Screen } from '../../ui/components.tsx'
 import { activeEstimator, CameraError, currentStream, lightLevel, noteDistanceCm, simForced, startGaze } from './engine.ts'
 import { useSessionStrings } from './strings.ts'
 import type { EnvironmentCheckProps } from './types.ts'
@@ -46,6 +46,8 @@ function SimulatedEnvironment({ needsCamera, needsMic, onDone }: EnvironmentChec
   const s = useSessionStrings()
   return (
     <Screen title={needsCamera && needsMic ? s.envTitle : needsCamera ? s.envTitleCamera : s.envTitleMic} lead={s.calSimulated}>
+      {needsCamera && <StillNote />}
+      {needsCamera && <GlassesNote />}
       <Button
         onClick={() =>
           onDone({
@@ -294,6 +296,8 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback, onUseCamer
         </>
       }
     >
+      {needsCamera && <StillNote />}
+      {needsCamera && <GlassesNote />}
       <div className={`sess-env ${needsCamera ? '' : 'sess-env--mic'}`}>
         {needsCamera && (
           <figure className="sess-preview" aria-label={s.previewLabel}>
@@ -330,5 +334,44 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback, onUseCamer
         </div>
       </div>
     </Screen>
+  )
+}
+
+/**
+ * The camera follows the eyes through a model fitted while the head was in one
+ * place: moving the head afterwards shifts every gaze estimate. In the
+ * prototype's real sessions, a head movement was what broke a reading
+ * (research/findings/prototype-sessions.md). So the reader is told plainly,
+ * where they place their face, to keep still for the whole test.
+ */
+function StillNote() {
+  const s = useSessionStrings()
+  return (
+    <div className="sess-still" role="note">
+      <Icon name="info" size={28} className="sess-still-icon" />
+      <div>
+        <p className="sess-still-title">{s.stillTitle}</p>
+        <p className="sess-still-body">{s.stillBody}</p>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Glasses make the webcam's gaze estimate worse (research/findings/D-E-test-text.md,
+ * R78), but someone who needs them to read reads slower and with more
+ * fixations without them, which the result would take for difficulty (R30,
+ * R83). So only readers who read comfortably without glasses are asked to take
+ * them off. Whether glasses were worn is asked in the questionnaire.
+ */
+function GlassesNote() {
+  const s = useSessionStrings()
+  return (
+    <div className="sess-glasses" role="note">
+      <Icon name="person" size={22} className="sess-glasses-icon" />
+      <p>
+        <strong>{s.glassesTitle}.</strong> {s.glassesBody}
+      </p>
+    </div>
   )
 }
