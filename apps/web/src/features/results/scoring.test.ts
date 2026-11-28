@@ -17,7 +17,7 @@ import {
 describe('within-person profile', () => {
   it('marks points of attention and relative strengths', () => {
     const { domains, mean } = withinPerson(scoreRecord(DEMO_RECORD).features)
-    expect(domains.map((d) => d.domain)).toEqual(['decodificacao', 'fluencia', 'fonologia', 'nomeacao', 'olhar', 'relato'])
+    expect(domains.map((d) => d.domain)).toEqual(['decodificacao', 'fluencia', 'fonologia', 'olhar', 'relato'])
     expect(domains.find((d) => d.domain === 'decodificacao')?.standing).toBe('attention')
     expect(domains.find((d) => d.domain === 'fonologia')?.standing).toBe('strength')
     expect(mean).toBeGreaterThan(0.5)
@@ -123,7 +123,8 @@ describe('demo records', () => {
   it('every demo module is labelled simulado', () => {
     for (const r of [DEMO_RECORD, DEMO_RECORD_LOW, DEMO_RECORD_INCONCLUSIVE]) {
       for (const m of Object.values(r.modules)) expect(m.provenance).toBe('simulado')
-      expect(Object.keys(r.modules)).toHaveLength(8)
+      // RAN is out of the flow (team decision 2026-11-28).
+      expect(Object.keys(r.modules)).toHaveLength(7)
     }
   })
   it('DEMO_RECORD_LOW ends baixo with a lower score', () => {
@@ -158,14 +159,13 @@ describe('quality gates and the level rule', () => {
   it('is inconclusive when too few core modules carry data', () => {
     const r = withModules(DEMO_RECORD, (c) => {
       delete c.modules.lexical
-      delete c.modules.ran
       delete c.modules.oralReading
-      c.skipped = { lexical: 'operator', ran: 'permission', oralReading: 'permission' }
+      c.skipped = { lexical: 'operator', oralReading: 'permission' }
     })
     const s = scoreRecord(r)
     expect(s.level).toBe('inconclusivo')
     expect(s.reasons).toEqual(['too-few-modules'])
-    expect(s.notMeasured).toContainEqual({ module: 'ran', reason: 'permission' })
+    expect(s.notMeasured).toContainEqual({ module: 'oralReading', reason: 'permission' })
   })
   it('treats modules with empty data as not measured (insufficient)', () => {
     const r = withModules(DEMO_RECORD, (c) => {
@@ -192,7 +192,8 @@ describe('quality gates and the level rule', () => {
   })
   it('one core flag alone stays baixo', () => {
     const r = withModules(DEMO_RECORD_LOW, (c) => {
-      c.modules.ran!.totalMs = 60_000
+      // Every pseudoword accepted as a word: one decoding flag, nothing else.
+      c.modules.lexical!.trials = c.modules.lexical!.trials.map((t) => (t.isWord ? t : { ...t, answeredWord: true, correct: false }))
     })
     const s = scoreRecord(r)
     expect(s.coreFlagCount).toBe(1)
@@ -203,7 +204,7 @@ describe('quality gates and the level rule', () => {
     const full = scoreRecord(DEMO_RECORD).score!
     const touch = withModules(DEMO_RECORD, (c) => {
       c.setup.sensorMode = 'toque'
-      for (const m of ['calibration', 'ran', 'oralReading', 'silentReading'] as ModuleId[]) delete c.modules[m]
+      for (const m of ['calibration', 'oralReading', 'silentReading'] as ModuleId[]) delete c.modules[m]
     })
     const few = scoreRecord(touch).score!
     expect(few.high - few.low).toBeGreaterThan(full.high - full.low)

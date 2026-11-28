@@ -18,13 +18,14 @@ export type StepId =
   | 'participantEnd'
   | 'result'
 
+// 'ran' (rapid naming) is built but left out of the flow by team decision
+// (2026-11-28); add it back here to run it.
 export const STEP_ORDER: StepId[] = [
   'setup',
   'consent',
   'environment',
   'calibration',
   'phonology',
-  'ran',
   'lexical',
   'oralReading',
   'silentReading',
