@@ -3,7 +3,8 @@
 Dependencies: Python 3.11+, numpy 2.x, pandas 2.x, scikit-learn 1.7 (tested
 with numpy 2.3.1, pandas 2.3.1, scikit-learn 1.7.2).
 
-    python research/notebooks/ablation_eval.py --check      # shuffled labels only (the default)
+    python research/notebooks/ablation_eval.py --check      # shuffled labels only (the default); about 35 min
+    python research/notebooks/ablation_eval.py --check --shuffles 30 --perm-checks 0   # intervals only, about 5 min
     python research/notebooks/ablation_eval.py --real       # real labels: only after Lucas has checked the split
 
 Reads research/sessions/etdd70/ablation/rows.csv (research/ablation/extract.ts)
@@ -23,10 +24,12 @@ Fixed before any real-label run:
   * RepeatedStratifiedKFold by child: 5 folds x 10 repeats. AUC is the mean
     over repeats; each child's out-of-fold probability is averaged over the
     repeats, and accuracy is at 0.5 on that average.
-  * 95% interval: bootstrap over children (2,000 resamples) of the averaged
-    out-of-fold probabilities, without refitting. On shuffled labels (--check)
-    it contains 0.5 in only 65-87% of runs: TOO NARROW, under review; trust the
-    permutation p until it is fixed.
+  * 95% interval: bootstrap over children (1,000 resamples), percentile. Each
+    resample is cross-validated again from scratch (5 folds x 2 repeats), with
+    every copy of a child kept on one side of each split, so a child is never
+    both trained and tested on. The first version resampled the out-of-fold
+    predictions without refitting and was too narrow: on shuffled labels it
+    contained 0.5 in only 65-87% of runs. --check reports the coverage of this one.
   * Permutation test: labels shuffled across children and the whole
     cross-validation repeated (200 shuffles, 5 x 5 folds); p = (1 + #null >=
     observed) / (1 + 200).
@@ -34,7 +37,7 @@ Fixed before any real-label run:
     in. B and C run on the measurable children, and A is run both on all 70
     and on exactly those children ("A, same children"), so A and C are
     compared on the same set. The C - A difference gets a paired bootstrap
-    interval over those children.
+    interval over those children: A, B and C share each resample and its splits.
   * Noisy conditions: every seed is evaluated; the table gives the median over
     seeds and the range. The permutation test and bootstrap run on seed 0.
 """
@@ -65,7 +68,9 @@ B_FEATURES = [
 ]
 FOLDS, REPEATS = 5, 10
 PERM_FOLDS, PERM_REPEATS, PERMS = 5, 5, 200
-BOOT = 2000
+BOOT = 1000  # bootstrap resamples, each with the whole cross-validation refitted
+BOOT_FOLDS, BOOT_REPEATS = 5, 2  # the cross-validation inside each resample
+BOOT_CHECK = 200  # resamples per run in --check: enough to estimate coverage over 100 runs
 PERM_CHECKS = 20  # shuffles that also get the permutation test, in --check
 
 
@@ -153,20 +158,59 @@ def cross_validated(X: np.ndarray, y: np.ndarray, folds: int, repeats: int, seed
     return float(np.mean(aucs)), probs.mean(axis=0)
 
 
-def bootstrap(y: np.ndarray, p: np.ndarray, rng: np.random.Generator, p_ref: np.ndarray | None = None):
-    """95% bootstrap intervals over children: AUC, accuracy, and AUC(p) - AUC(p_ref) when a reference is given."""
+def grouped_stratified_folds(y: np.ndarray, groups: np.ndarray, folds: int, rng: np.random.Generator) -> list[np.ndarray]:
+    """Test masks of a stratified k-fold over groups: every copy of a child falls in the same fold.
+
+    Each child has one label, so stratifying by group is dealing each class's
+    distinct children, in random order, round-robin into the folds (from a
+    random starting fold, so the folds stay balanced in size). Same guarantee as
+    sklearn's StratifiedGroupKFold for this case, at a fraction of its cost.
+    """
+    fold_of: dict[int, int] = {}
+    for label in (0, 1):
+        children = rng.permutation(np.unique(groups[y == label]))
+        start = int(rng.integers(folds))
+        for k, child in enumerate(children):
+            fold_of[int(child)] = (start + k) % folds
+    assignment = np.array([fold_of[int(g)] for g in groups])
+    return [assignment == f for f in range(folds)]
+
+
+def bootstrap_refit(Xs: dict[str, np.ndarray], y: np.ndarray, rng: np.random.Generator, n_boot: int, diff: tuple[str, str] | None = None):
+    """95% bootstrap intervals over children, refitting the whole cross-validation in every resample.
+
+    Children are drawn with replacement; the resample is then cross-validated
+    (BOOT_FOLDS folds x BOOT_REPEATS repeats) with every copy of a child kept on
+    one side of each split, so a child is never both trained and tested on. All
+    models in `Xs` share each resample and its splits, so `diff` = (model,
+    reference) gives a paired interval for the difference in AUC.
+
+    Returns {model: (auc_ci, acc_ci)} and the diff interval (or None).
+    """
     n = len(y)
-    auc, acc, diff = [], [], []
-    for _ in range(BOOT):
-        i = rng.integers(0, n, n)
-        if y[i].min() == y[i].max():
-            continue
-        auc.append(auc_of(y[i], p[i]))
-        acc.append(np.mean((p[i] >= 0.5) == y[i]))
-        if p_ref is not None:
-            diff.append(auc[-1] - auc_of(y[i], p_ref[i]))
+    aucs: dict[str, list[float]] = {m: [] for m in Xs}
+    accs: dict[str, list[float]] = {m: [] for m in Xs}
+    diffs: list[float] = []
+    for _ in range(n_boot):
+        idx = rng.integers(0, n, n)
+        yb = y[idx]
+        if min(len(np.unique(idx[yb == c])) for c in (0, 1)) < BOOT_FOLDS:
+            continue  # too few distinct children of one group to split
+        probs = {m: np.zeros((BOOT_REPEATS, n)) for m in Xs}
+        for r in range(BOOT_REPEATS):
+            for test in grouped_stratified_folds(yb, idx, BOOT_FOLDS, rng):
+                train = ~test
+                for m, X in Xs.items():
+                    probs[m][r, test] = fit_predict(X[idx][train], yb[train], X[idx][test])
+        auc_b = {}
+        for m in Xs:
+            auc_b[m] = float(np.mean([auc_of(yb, p) for p in probs[m]]))
+            aucs[m].append(auc_b[m])
+            accs[m].append(float(np.mean((probs[m].mean(axis=0) >= 0.5) == yb)))
+        if diff is not None:
+            diffs.append(auc_b[diff[0]] - auc_b[diff[1]])
     q = lambda v: tuple(np.percentile(v, [2.5, 97.5])) if v else (np.nan, np.nan)
-    return q(auc), q(acc), q(diff)
+    return {m: (q(aucs[m]), q(accs[m])) for m in Xs}, (q(diffs) if diff is not None else None)
 
 
 def permutation_p(X: np.ndarray, y: np.ndarray, observed: float, rng: np.random.Generator) -> float:
@@ -192,7 +236,11 @@ class Result:
     majority: float = np.nan
 
 
-def evaluate_condition(g: pd.DataFrame, labels: pd.Series, rng: np.random.Generator, with_perm: bool) -> list[Result]:
+def enough(y: np.ndarray) -> bool:
+    return len(y) >= 2 * FOLDS and min(np.bincount(y, minlength=2)) >= FOLDS
+
+
+def evaluate_condition(g: pd.DataFrame, labels: pd.Series, rng: np.random.Generator, with_perm: bool, n_boot: int = BOOT) -> list[Result]:
     """A (all), A (same children), B, C for one condition. `labels` is indexed by subject."""
     out: dict[str, Result] = {}
     for seed, s in sorted(g.groupby("seed"), key=lambda kv: kv[0]):
@@ -208,30 +256,38 @@ def evaluate_condition(g: pd.DataFrame, labels: pd.Series, rng: np.random.Genera
             "C": (sm[A_FEATURES + B_FEATURES].to_numpy(), y_m),
         }
         first = seed == min(g.seed)
-        probs = {}
         for name, (X, y) in sets.items():
-            if len(y) < 2 * FOLDS or min(np.bincount(y, minlength=2)) < FOLDS:
+            if not enough(y):
                 continue
             auc, p = cross_validated(X, y, FOLDS, REPEATS)
-            probs[name] = p
             if name not in out:
                 out[name] = Result(g.condition.iloc[0], name, len(y), [], (np.nan, np.nan), np.nan, (np.nan, np.nan), None)
             out[name].auc_seeds.append(auc)
             if first:
-                ref = probs.get("A, same children") if name == "C" else None
-                auc_ci, acc_ci, diff_ci = bootstrap(y, p, rng, ref)
                 r = out[name]
-                r.n, r.auc_ci, r.acc, r.acc_ci = len(y), auc_ci, float(np.mean((p >= 0.5) == y)), acc_ci
+                r.n, r.acc = len(y), float(np.mean((p >= 0.5) == y))
                 r.majority = float(max(y.mean(), 1 - y.mean()))
-                r.diff_ci = diff_ci if name == "C" else None
                 r.p = permutation_p(X, y, auc, rng) if with_perm else None
+        if first:
+            # Intervals with refitting: A on all children alone; A, B and C on the
+            # measurable children together, so C - A is paired.
+            if "A, all children" in out:
+                cis, _ = bootstrap_refit({"A, all children": sets["A, all children"][0]}, y_all, rng, n_boot)
+                out["A, all children"].auc_ci, out["A, all children"].acc_ci = cis["A, all children"]
+            same = [m for m in ("A, same children", "B", "C") if m in out]
+            if same:
+                cis, diff_ci = bootstrap_refit({m: sets[m][0] for m in same}, y_m, rng, n_boot, diff=("C", "A, same children") if "C" in out else None)
+                for m in same:
+                    out[m].auc_ci, out[m].acc_ci = cis[m]
+                if "C" in out:
+                    out["C"].diff_ci = diff_ci
     return list(out.values())
 
 
 def fmt(results: list[Result]) -> str:
     lines = [
+        "| Condition | Model | Children | AUC (median over seeds; range) | AUC 95% CI | Accuracy (95% CI) | Larger group | Permutation p | C − A, same children: 95% CI |",
         "|---|---|---|---|---|---|---|---|---|",
-        "|---|---|---|---|---|---|---|---|",
     ]
     for r in results:
         a = np.array(r.auc_seeds)
@@ -257,7 +313,7 @@ def shuffled_labels(df: pd.DataFrame, rng: np.random.Generator) -> pd.Series:
     return pd.Series(rng.permutation(real.to_numpy()), index=real.index)
 
 
-def check(df: pd.DataFrame, shuffles: int) -> None:
+def check(df: pd.DataFrame, shuffles: int, perm_checks: int = PERM_CHECKS, n_boot: int = BOOT_CHECK) -> None:
     """The evaluation on shuffled labels only. It must give chance: AUC near 0.5 and p roughly uniform."""
     rng = np.random.default_rng(20261128)
     print(f"Largest difference in predicted probability from sklearn's StandardScaler + LogisticRegression(C=1): {check_against_sklearn(rng):.1e}\n")
@@ -268,7 +324,7 @@ def check(df: pd.DataFrame, shuffles: int) -> None:
         for cond in ["clean250", "r30_n2"]:
             g = condition_rows(df, cond)
             g = g[g.seed < 1]  # one seed: the check is about the evaluation, not the noise
-            for r in evaluate_condition(g, labels, rng, with_perm=(k < PERM_CHECKS)):
+            for r in evaluate_condition(g, labels, rng, with_perm=(k < perm_checks), n_boot=n_boot):
                 inside = r.auc_ci[0] <= 0.5 <= r.auc_ci[1]
                 rows.append({"cond": cond, "model": r.model, "auc": r.auc_seeds[0], "acc": r.acc, "majority": r.majority, "p": r.p, "ci_has_half": inside})
         print(f"\rshuffle {k + 1}/{shuffles}", end="", file=sys.stderr)
@@ -287,7 +343,7 @@ def check(df: pd.DataFrame, shuffles: int) -> None:
     labels = shuffled_labels(df, rng)
     g = condition_rows(df, "clean250").copy()
     g["log_totalReadingMs"] = labels.loc[g.subject].to_numpy() * 1.0 + rng.normal(0, 1.0, len(g))
-    r = next(r for r in evaluate_condition(g, labels, rng, with_perm=True) if r.model == "A, all children")
+    r = next(r for r in evaluate_condition(g, labels, rng, with_perm=True, n_boot=n_boot) if r.model == "A, all children")
     print(f"planted d' = 1: AUC {r.auc_seeds[0]:.2f} (95% CI {r.auc_ci[0]:.2f}–{r.auc_ci[1]:.2f}), permutation p {r.p:.3f}; expected AUC about 0.76")
 
 
@@ -310,12 +366,13 @@ def main() -> None:
     mode.add_argument("--check", action="store_true", help="shuffled labels only (default)")
     mode.add_argument("--real", action="store_true", help="real labels; run only after the split has been reviewed")
     ap.add_argument("--shuffles", type=int, default=100)
+    ap.add_argument("--perm-checks", type=int, default=PERM_CHECKS, help="shuffles that also get the permutation test (0 to check only the intervals)")
     a = ap.parse_args()
     df = load(a.rows)
     if a.real:
         real(df)
     else:
-        check(df, a.shuffles)
+        check(df, a.shuffles, a.perm_checks)
 
 
 if __name__ == "__main__":

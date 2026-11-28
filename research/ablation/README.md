@@ -23,7 +23,8 @@ From the repository root, Node 22.18 or later:
 node research/ablation/extract.ts                  # all 70 children, 20 seeds: about 2 minutes
 node research/ablation/extract.ts --only 1003 --seeds 2 --out research/sessions/etdd70/trial
 python research/notebooks/ablation_quality.py      # step 3: share measurable, line changes, aoi_line agreement
-python research/notebooks/ablation_eval.py --check # step 4 on shuffled labels: must give chance
+python research/notebooks/ablation_eval.py --check # step 4 on shuffled labels: must give chance (about 35 min)
+python research/notebooks/ablation_eval.py --check --shuffles 30 --perm-checks 0  # the intervals only (about 5 min)
 python research/notebooks/ablation_eval.py --real  # step 4 on the real labels
 ```
 

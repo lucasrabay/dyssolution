@@ -111,14 +111,16 @@ Not run on the real labels. The evaluation (`research/notebooks/ablation_eval.py
 - **Models:** (A) log total reading time; (B) the gazeResult measures: fixation count, mean fixation, mean first fixation of a line, regressions and time on each of the 7 lines, logged; (C) A and B together; B on clean data as the ceiling.
 - **Fitting:** L2 logistic regression with C = 1, not tuned. Scaling is fitted on each training fold.
 - **Validation:** 5-fold stratified cross-validation by child, repeated 10 times.
-- **Uncertainty:** a bootstrap interval over children, a permutation test with 200 shuffles, and a paired bootstrap interval for C − A on the same children.
+- **Uncertainty:** a bootstrap interval over children that refits the whole cross-validation in each resample, a permutation test with 200 shuffles, and a paired bootstrap interval for C − A on the same children.
 - **Not-measurable readings:** not filled in. B and C run on the measurable children, and A is run on all 70 and on those same children.
 
 Check on shuffled labels (labels permuted across children before anything is fitted):
 
-100 shuffles; the permutation test ran on the first 20, 200 inner shuffles each.
+Two runs, each on shuffled labels permuted across children before anything is fitted.
 
-| Condition | Model | Mean AUC (SD) | Mean accuracy | Larger-group share | 95% CI contains 0.5 | Permutation p < 0.05 | Median p |
+**Run 1: point estimates and the permutation test.** 100 shuffles; the permutation test ran on the first 20, with 200 inner shuffles each. The interval column is the first version of the bootstrap, kept here to show why it was replaced.
+
+| Condition | Model | Mean AUC (SD) | Mean accuracy | Larger-group share | Old 95% CI contains 0.5 | Permutation p < 0.05 | Median p |
 |---|---|---|---|---|---|---|---|
 | clean, 250/s | A, all children | 0.468 (0.078) | 0.480 | 0.500 | 67% | 1 of 20 | 0.58 |
 | clean, 250/s | A, same children | 0.456 (0.101) | 0.510 | 0.537 | 70% | 1 of 20 | 0.52 |
@@ -129,13 +131,26 @@ Check on shuffled labels (labels permuted across children before anything is fit
 | 30/s, 2° | B | 0.488 (0.113) | 0.506 | 0.538 | 83% | 1 of 20 | 0.48 |
 | 30/s, 2° | C | 0.488 (0.113) | 0.505 | 0.538 | 84% | 0 of 20 | 0.48 |
 
-A positive control shows the code finds a real signal. A feature planted from a shuffled label with d′ = 1 gives AUC 0.75 (95% CI 0.63–0.87, permutation p 0.005), against an expected 0.76. The hand-written logistic regression matches sklearn's `StandardScaler` + `LogisticRegression(C=1)` to 1e-7 in predicted probability.
+**Run 2: the bootstrap with refitting** (`--check --shuffles 30 --perm-checks 0`). 30 shuffles with 200 resamples each; the permutation code is unchanged from run 1, so it was not run again.
 
-**What the check shows, and one problem for review:**
+| Condition | Model | Mean AUC (SD) | Mean accuracy | Larger-group share | 95% CI contains 0.5 |
+|---|---|---|---|---|---|
+| clean, 250/s | A, all children | 0.484 (0.077) | 0.497 | 0.500 | 30 of 30 |
+| clean, 250/s | A, same children | 0.463 (0.079) | 0.502 | 0.537 | 30 of 30 |
+| clean, 250/s | B | 0.491 (0.108) | 0.505 | 0.537 | 30 of 30 |
+| clean, 250/s | C | 0.491 (0.108) | 0.505 | 0.537 | 30 of 30 |
+| 30/s, 2° | A, all children | 0.484 (0.077) | 0.497 | 0.500 | 30 of 30 |
+| 30/s, 2° | A, same children | 0.447 (0.090) | 0.495 | 0.541 | 30 of 30 |
+| 30/s, 2° | B | 0.489 (0.105) | 0.505 | 0.541 | 30 of 30 |
+| 30/s, 2° | C | 0.490 (0.105) | 0.507 | 0.541 | 30 of 30 |
 
-- **Point estimates and the permutation test behave.** AUC and accuracy sit at chance, and accuracy should be read against the larger-group share, since the measurable children are not 35/35. The permutation test rejects at about the nominal 5%.
-- **Model A is biased slightly below 0.5 (0.46–0.47).** This is the known pessimistic bias of cross-validated AUC under the null on small samples: a fold's training set has the opposite imbalance to its test set.
-- **The bootstrap interval is too narrow.** It contains 0.5 in only 65–87% of null runs instead of about 95%. It resamples children's out-of-fold predictions without refitting, so it misses the variance from the fitting and the fold split, and the downward bias of A adds to that. **Until this is fixed, the permutation p and a paired comparison are what can be trusted, not the interval.** Possible fixes, Lucas to choose: refit the whole cross-validation inside each bootstrap resample, which is slow but honest; or report the spread of the permutation null as the uncertainty of an AUC.
+**Positive controls.** A feature planted from a shuffled label with d′ = 1 is found in both runs: AUC 0.75 (old interval 0.63–0.87) and 0.85 (refitted interval 0.73–0.93), permutation p 0.005 both times. The expected AUC is about 0.76; the two runs draw different noise for the planted feature. The hand-written logistic regression matches sklearn's `StandardScaler` + `LogisticRegression(C=1)` to 1e-7 in predicted probability.
+
+**What the checks show:**
+
+- **Point estimates and the permutation test behave.** AUC and accuracy sit at chance. Read accuracy against the larger-group share, since the measurable children are not 35/35. The permutation test rejects at about the nominal 5%.
+- **Model A sits slightly below 0.5 (0.45–0.48).** This is the known pessimistic bias of cross-validated AUC under the null on small samples: a fold's training set has the opposite imbalance to its test set.
+- **The first bootstrap was too narrow, and it has been replaced.** It resampled children's out-of-fold predictions without refitting, and contained 0.5 in only 65–87% of null runs. The new one draws children with replacement and refits the whole cross-validation on each resample (5 folds × 2 repeats, 1,000 resamples). Every copy of a child stays on one side of each split, so no child is both trained and tested on. A, B and C share each resample and its splits, so the C − A interval is paired. On the null it contained 0.5 in 30 of 30 runs. With 30 runs this cannot tell exact 95% coverage from somewhat more, so the interval may be a little conservative. That errs on the side of not calling a difference real.
 
 ## Limits
 
