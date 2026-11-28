@@ -22,11 +22,12 @@ const useS = defineStrings('setup', {
     autoavaliacao: 'Autoavaliação',
     autoavaliacaoHint: 'Para adultos; o resultado aparece primeiro só para a pessoa',
     age: 'Faixa de idade',
-    age69Hint: '3º e 4º ano, guiado por um adulto. O 1º e o 2º ano ficam de fora: nessa idade a dificuldade se confunde com a alfabetização.',
+    age69Hint: '3º e 4º ano, guiado por um adulto',
     age1017Hint: '5º ano ao ensino médio. Faz sozinho, com um adulto por perto',
     age18Hint: 'Faz sozinho',
     schoolYear: 'Ano escolar',
     schoolYearHint: 'Define os textos de leitura e a referência da série.',
+    earlyYears: 'O 1º e o 2º ano ficam de fora: nessa idade, a dificuldade de leitura se confunde com a alfabetização.',
     secondary: 'Ensino médio',
     notGiven: 'Não sei',
     sensors: 'Sensores',
@@ -79,11 +80,12 @@ const useS = defineStrings('setup', {
     autoavaliacao: 'Self-assessment',
     autoavaliacaoHint: 'For adults; the result is shown to the person first',
     age: 'Age band',
-    age69Hint: 'Grades 3 and 4, guided by an adult. Grades 1 and 2 are left out: at that age difficulty is mixed up with learning to read.',
+    age69Hint: 'Grades 3 and 4, guided by an adult',
     age1017Hint: 'Grade 5 to secondary school. On their own, an adult nearby',
     age18Hint: 'On their own',
     schoolYear: 'School year',
     schoolYearHint: 'Sets the reading texts and the reference for the year.',
+    earlyYears: 'Grades 1 and 2 are left out: at that age, reading difficulty is mixed up with learning to read.',
     secondary: 'Secondary school',
     notGiven: 'Not sure',
     sensors: 'Sensors',
@@ -243,7 +245,7 @@ export function OperatorSetup({ onStart }: { onStart: (setup: Setup) => void }) 
           {ageBand !== '18+' && (
             <ChoiceGroup
               label={s.schoolYear}
-              description={s.schoolYearHint}
+              description={ageBand === '6-9' ? `${s.schoolYearHint} ${s.earlyYears}` : s.schoolYearHint}
               layout="chips"
               value={year}
               onChange={setYear}

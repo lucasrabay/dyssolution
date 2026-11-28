@@ -7,10 +7,10 @@ describe('usesUpperCase', () => {
     expect(usesUpperCase({ ageBand: '6-9', age: 7, schoolYear: 3 })).toBe(true)
     expect(usesUpperCase({ ageBand: '6-9', age: 8, schoolYear: 1 })).toBe(false)
   })
-  it('falls back to the school year, then the band', () => {
+  it('falls back to the school year, then to ordinary case', () => {
     expect(usesUpperCase({ ageBand: '6-9', age: null, schoolYear: 2 })).toBe(true)
     expect(usesUpperCase({ ageBand: '6-9', age: null, schoolYear: 3 })).toBe(false)
-    expect(usesUpperCase({ ageBand: '6-9', age: null, schoolYear: null })).toBe(true)
+    expect(usesUpperCase({ ageBand: '6-9', age: null, schoolYear: null })).toBe(false)
     expect(usesUpperCase({ ageBand: '10-17', age: null, schoolYear: null })).toBe(false)
     expect(usesUpperCase({ ageBand: '18+', age: null, schoolYear: null })).toBe(false)
   })
