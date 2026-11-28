@@ -1,0 +1,484 @@
+// Gaze calibration: 9 dots that "pop" once enough steady frames are in, a
+// per-person fit inside each estimator, 5 validation dots scored in degrees
+// (accuracy and precision), and the moving-dot check that says whether lines
+// can be told apart. Every running estimator is calibrated side by side and
+// the one with the better dot check is kept (docs/decisions/0002). One
+// automatic retry when it fails, then "Continuar só com voz".
+//
+// With `?sim=1` the same flow runs on the gaze package's simulated estimator,
+// faster, and the result is labelled 'simulado'.
+
+import {
+  analyzeRecording,
+  analyzeTargetTest,
+  buildTargetSteps,
+  computeValidation,
+  DEFAULT_PIPELINE,
+  DEFAULT_VERDICT,
+  targetAt,
+  type GazeSample,
+  type Point,
+  type ScreenGeometry,
+  type TargetStep,
+  type TargetWindow,
+  type ValidationResult,
+} from '@dyssolution/gaze'
+import {
+  CALIBRATION_POINTS,
+  dotCheckLayout,
+  MIN_EFFECTIVE_HZ,
+  PROVIDER_LABELS,
+  setTruthTarget,
+  toViewport,
+  VALIDATION_POINTS,
+  type ProviderId,
+} from '@dyssolution/gaze/browser'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { fill } from '../../i18n/index.tsx'
+import { Button } from '../../ui/components.tsx'
+import {
+  chooseEstimator,
+  contractEstimator,
+  runningEstimators,
+  sessionGeometry,
+  setCalibration,
+  simForced,
+  startCandidates,
+  startGaze,
+  type Estimator,
+} from './engine.ts'
+import { useSessionStrings } from './strings.ts'
+import type { CalibrationFlowProps } from './types.ts'
+import './session.css'
+
+/** Accuracy worse than this fails the calibration (research/evidence.md: plan for 2-4°). */
+const MAX_ACCURACY_DEG = 4
+const ROWS_NEEDED = 14
+/** The reading layout's line pitch: 32 px font x 2.6 line height. */
+const READING_LINE_PITCH = 83
+
+interface Timing {
+  settleMs: number
+  collectMinMs: number
+  collectMaxMs: number
+  validateMs: number
+  dotPauseMs: number
+  lineStartExtraMs: number
+}
+
+const REAL_TIMING: Timing = { settleMs: 650, collectMinMs: 700, collectMaxMs: 2600, validateMs: 1000, dotPauseMs: 380, lineStartExtraMs: 250 }
+/** The simulated eye lands on a target 110 ms after it appears, so the dots can be quicker. */
+const SIM_TIMING: Timing = { settleMs: 250, collectMinMs: 300, collectMaxMs: 1200, validateMs: 500, dotPauseMs: 220, lineStartExtraMs: 120 }
+
+type Phase =
+  | { kind: 'intro'; hz: number | null }
+  | { kind: 'error' }
+  | { kind: 'running'; stage: 'calibrate' | 'validate' | 'dotcheck'; dot: Point | null; popping: boolean; note: string | null }
+  | { kind: 'result'; outcome: Outcome }
+
+interface Outcome {
+  passed: boolean
+  /** The estimator kept (or, on failure, the best one tried); null when none could be fitted. */
+  estimator: ProviderId | null
+  /** How many estimators were calibrated side by side. */
+  compared: number
+  reason: 'fit' | 'accuracy' | 'lines' | null
+  accuracyDeg: number | null
+  precisionDeg: number | null
+  accuracyXDeg: number | null
+  accuracyYDeg: number | null
+  correctLinePct: number | null
+  effectiveHz: number | null
+  pointsUsed: number
+  geometry: ScreenGeometry
+}
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(new DOMException('aborted', 'AbortError'))
+    const id = setTimeout(resolve, ms)
+    signal.addEventListener('abort', () => {
+      clearTimeout(id)
+      reject(new DOMException('aborted', 'AbortError'))
+    }, { once: true })
+  })
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+export function CalibrationFlow(props: CalibrationFlowProps) {
+  return <RealCalibration {...props} />
+}
+
+function RealCalibration({ onDone, onFallback }: CalibrationFlowProps) {
+  const s = useSessionStrings()
+  const [phase, setPhase] = useState<Phase>({ kind: 'intro', hz: null })
+  const [attempts, setAttempts] = useState(0)
+  const [ready, setReady] = useState(false)
+  const abortRef = useRef<AbortController | null>(null)
+  const started = useRef({ wall: new Date().toISOString(), t: performance.now() })
+
+  // Open the estimator and measure the frame rate before calibrating.
+  useEffect(() => {
+    let cancelled = false
+    let timer: ReturnType<typeof setInterval> | undefined
+    startGaze()
+      .then((est) => {
+        if (cancelled) return
+        // The other estimators load meanwhile; those ready when the dots start take part.
+        startCandidates()
+        setReady(true)
+        timer = setInterval(() => setPhase((ph) => (ph.kind === 'intro' ? { kind: 'intro', hz: est.effectiveHz() } : ph)), 500)
+      })
+      .catch(() => {
+        if (!cancelled) setPhase({ kind: 'error' })
+      })
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+      abortRef.current?.abort()
+      setTruthTarget(null)
+    }
+  }, [])
+
+  const run = useCallback(
+    async (attempt: number) => {
+      const estimators = runningEstimators()
+      if (estimators.length === 0) return setPhase({ kind: 'error' })
+      abortRef.current?.abort()
+      const ctl = new AbortController()
+      abortRef.current = ctl
+      const signal = ctl.signal
+      setAttempts(attempt)
+      try {
+        const outcome = await calibrate(estimators, signal, (stage, dot, popping, note) =>
+          setPhase({ kind: 'running', stage, dot, popping, note }),
+        )
+        if (signal.aborted) return
+        if (!outcome.passed && attempt < 2) {
+          setPhase({ kind: 'running', stage: 'calibrate', dot: null, popping: false, note: s.calRetrying })
+          await sleep(1500, signal)
+          return run(attempt + 1)
+        }
+        setPhase({ kind: 'result', outcome })
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        setPhase({ kind: 'error' })
+      }
+    },
+    [s.calRetrying],
+  )
+
+  const begin = () => {
+    void document.documentElement.requestFullscreen?.().catch(() => undefined)
+    void run(1)
+  }
+
+  const accept = (o: Outcome) => {
+    onDone({
+      provenance: simForced() ? 'simulado' : 'real',
+      startedAt: started.current.wall,
+      durationMs: performance.now() - started.current.t,
+      estimator: contractEstimator(o.estimator ?? 'mediapipe'),
+      accuracyDeg: o.accuracyDeg,
+      precisionDeg: o.precisionDeg,
+      effectiveHz: o.effectiveHz,
+      attempts,
+      passed: o.passed,
+    })
+  }
+
+  if (phase.kind === 'error') {
+    return (
+      <div className="sess-cal-stage">
+        <div className="sess-cal-card">
+          <h1 className="sess-cal-title">{s.camOther}</h1>
+          <div className="sess-cal-actions">
+            <Button onClick={onFallback}>{s.useVoiceOnly}</Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (phase.kind === 'intro') {
+    const slow = phase.hz !== null && phase.hz < MIN_EFFECTIVE_HZ
+    return (
+      <div className="sess-cal-stage">
+        <div className="sess-cal-card">
+          <h1 className="sess-cal-title">{s.calTitle}</h1>
+          <p className="sess-cal-lead">{s.calLead}</p>
+          <div className="sess-cal-demo" aria-hidden="true"><span className="sess-dot sess-dot--demo" /></div>
+          {slow && <p className="sess-cal-warn" role="status">{fill(s.calSlow, { hz: Math.round(phase.hz ?? 0) })}</p>}
+          <div className="sess-cal-actions">
+            <Button onClick={begin} disabled={!ready} autoFocus>{ready ? s.calStart : s.calPreparing}</Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (phase.kind === 'running') {
+    const label = phase.stage === 'validate' ? s.calValidating : phase.stage === 'dotcheck' ? s.calDotCheck : null
+    return (
+      <div className="sess-cal-stage" data-stage={phase.stage}>
+        {(phase.note ?? label) && <p className="sess-cal-note" role="status">{phase.note ?? label}</p>}
+        {phase.dot && (
+          <span
+            key={`${phase.stage}-${phase.dot.x}-${phase.dot.y}`}
+            className={`sess-dot ${phase.stage === 'dotcheck' ? 'sess-dot--moving' : ''} ${phase.popping ? 'is-popping' : ''}`}
+            style={{ left: phase.dot.x, top: phase.dot.y }}
+            aria-hidden="true"
+          />
+        )}
+      </div>
+    )
+  }
+
+  const o = phase.outcome
+  const deg = (v: number | null) => (v === null ? s.calNotRun : `${v.toFixed(1).replace('.', ',')}°`)
+  const failText =
+    o.reason === 'fit' ? s.calFailedFit
+    : o.reason === 'accuracy' ? fill(s.calFailedAccuracy, { limit: MAX_ACCURACY_DEG })
+    : o.reason === 'lines' ? fill(s.calFailedLines, { min: DEFAULT_VERDICT.minCorrectLinePct })
+    : null
+  return (
+    <div className="sess-cal-stage sess-cal-stage--result">
+      <div className="sess-cal-card sess-cal-card--wide">
+        <h1 className="sess-cal-title">{s.calResultTitle}</h1>
+        <p className="sess-cal-lead">{s.calResultLead}</p>
+        <dl className="sess-metrics">
+          <div><dt>{s.calAccuracy}</dt><dd className="sess-metric-big">{deg(o.accuracyDeg)}</dd></div>
+          <div><dt>{s.calPrecision}</dt><dd>{deg(o.precisionDeg)}</dd></div>
+          <div><dt>{s.calAxes}</dt><dd>{deg(o.accuracyXDeg)} / {deg(o.accuracyYDeg)}</dd></div>
+          <div><dt>{s.calRate}</dt><dd>{o.effectiveHz === null ? s.calNotRun : fill(s.valueHz, { hz: Math.round(o.effectiveHz) })}</dd></div>
+          <div><dt>{s.calDotCheckRow}</dt><dd>{o.correctLinePct === null ? s.calNotRun : `${Math.round(o.correctLinePct)}%`}</dd></div>
+          <div><dt>{s.calPoints}</dt><dd>{o.pointsUsed} / {VALIDATION_POINTS.length}</dd></div>
+          {o.estimator && (
+            <div>
+              <dt>{s.calEstimator}</dt>
+              <dd>{o.compared > 1 ? fill(s.calEstimatorOf, { name: PROVIDER_LABELS[o.estimator], n: o.compared }) : PROVIDER_LABELS[o.estimator]}</dd>
+            </div>
+          )}
+        </dl>
+        {simForced() && <p className="sess-cal-foot" role="note">{s.calSimulatedResult}</p>}
+        <p className={`sess-cal-verdict ${o.passed ? 'is-ok' : 'is-bad'}`} role="status">{o.passed ? s.calPassed : failText}</p>
+        <p className="sess-cal-foot">
+          {fill(s.calAssumption, { screen: o.geometry.screenWidthCm, dist: Math.round(o.geometry.distanceCm) })}
+        </p>
+        <div className="sess-cal-actions">
+          {o.passed ? (
+            <>
+              <Button onClick={() => accept(o)} autoFocus>{s.calContinue}</Button>
+              <Button variant="secondary" onClick={() => void run(attempts + 1)}>{s.calRedo}</Button>
+            </>
+          ) : (
+            <>
+              <Button onClick={() => void run(attempts + 1)} autoFocus>{s.calRedo}</Button>
+              <Button variant="secondary" onClick={onFallback}>{s.useVoiceOnly}</Button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+type Show = (stage: 'calibrate' | 'validate' | 'dotcheck', dot: Point | null, popping: boolean, note: string | null) => void
+
+/** One estimator's way through validation and the dot check. */
+interface Trial {
+  est: Estimator
+  validation: ValidationResult | null
+  correctLinePct: number | null
+}
+
+function validationPasses(v: ValidationResult | null): boolean {
+  return !!v && v.accuracyDeg !== null && v.pointsUsed >= 4 && v.accuracyDeg <= MAX_ACCURACY_DEG
+}
+
+function linesPass(t: Trial): boolean {
+  return t.correctLinePct === null || t.correctLinePct >= DEFAULT_VERDICT.minCorrectLinePct
+}
+
+/** Better first: right-line share, then accuracy. A dot check that could not be scored ranks last. */
+function compareTrials(a: Trial, b: Trial): number {
+  const pa = a.correctLinePct ?? -1
+  const pb = b.correctLinePct ?? -1
+  if (pa !== pb) return pb - pa
+  return (a.validation?.accuracyDeg ?? Infinity) - (b.validation?.accuracyDeg ?? Infinity)
+}
+
+/** Collects each estimator's samples while `run` goes. */
+async function recordEach(estimators: readonly Estimator[], run: () => Promise<void>): Promise<Map<Estimator, GazeSample[]>> {
+  const samples = new Map<Estimator, GazeSample[]>(estimators.map((e) => [e, []]))
+  const offs = estimators.map((e) => e.onSample((smp) => samples.get(e)?.push(smp)))
+  try {
+    await run()
+    return samples
+  } finally {
+    offs.forEach((off) => off())
+  }
+}
+
+/** The whole measurement: calibration dots, fit, validation, dot check, choice of estimator. */
+async function calibrate(estimators: readonly Estimator[], signal: AbortSignal, show: Show): Promise<Outcome> {
+  const timing = simForced() ? SIM_TIMING : REAL_TIMING
+  const width = window.innerWidth
+  const height = window.innerHeight
+  const geometry = sessionGeometry()
+  const center = { x: width / 2, y: height / 2 }
+  const pop = prefersReducedMotion() ? 120 : 260
+  // Where the eyes should be now. Only the simulated estimator reads it.
+  const target = (dot: Point | null) => setTruthTarget(dot)
+  setCalibration(null)
+
+  const fail = (reason: Outcome['reason'], best: Trial | null): Outcome => ({
+    passed: false,
+    reason,
+    estimator: best?.est.id ?? null,
+    compared: estimators.length,
+    accuracyDeg: best?.validation?.accuracyDeg ?? null,
+    precisionDeg: best?.validation?.precisionRmsDeg ?? null,
+    accuracyXDeg: best?.validation?.accuracyXDeg ?? null,
+    accuracyYDeg: best?.validation?.accuracyYDeg ?? null,
+    correctLinePct: best?.correctLinePct ?? null,
+    effectiveHz: (best?.est ?? estimators[0]).effectiveHz(),
+    pointsUsed: best?.validation?.pointsUsed ?? 0,
+    geometry,
+  })
+
+  try {
+    // 1. Calibration dots: every estimator pairs its frames with the dot while the eyes rest on it.
+    let collecting: Point | null = null
+    let leadFrames = 0
+    const lead = estimators[0]
+    const offs = estimators.map((e) =>
+      e.onSample((smp) => {
+        if (!collecting) return
+        e.provider.addCalibrationPoint(collecting.x, collecting.y)
+        if (e === lead && smp.confidence !== 0 && e.faceBox() !== null) leadFrames += 1
+      }),
+    )
+    try {
+      show('calibrate', null, false, null)
+      await sleep(400, signal)
+      for (const point of CALIBRATION_POINTS) {
+        const dot = toViewport(point, width, height)
+        show('calibrate', dot, false, null)
+        target(dot)
+        await sleep(timing.settleMs, signal)
+        const before = leadFrames
+        collecting = dot
+        const t0 = performance.now()
+        while (performance.now() - t0 < timing.collectMaxMs) {
+          await sleep(50, signal)
+          if (performance.now() - t0 >= timing.collectMinMs && leadFrames - before >= ROWS_NEEDED) break
+        }
+        collecting = null
+        show('calibrate', dot, true, null)
+        await sleep(pop, signal)
+      }
+    } finally {
+      collecting = null
+      offs.forEach((off) => off())
+    }
+    target(null)
+
+    for (const e of estimators) e.provider.fitCalibration()
+    // A provider keeps its previous model when a fit fails, so the example count is the test.
+    const fitted = estimators.filter((e) => e.provider.isCalibrated() && e.provider.getCalibrationSamples() >= CALIBRATION_POINTS.length)
+    if (fitted.length === 0) return fail('fit', null)
+
+    // 2. Validation dots: predicted gaze against known targets, in degrees.
+    const windows: TargetWindow[] = []
+    const valSamples = await recordEach(fitted, async () => {
+      for (const v of VALIDATION_POINTS) {
+        const dot = toViewport(v, width, height)
+        show('validate', dot, false, null)
+        target(dot)
+        await sleep(timing.settleMs + 100, signal)
+        const tStart = performance.now()
+        await sleep(timing.validateMs, signal)
+        windows.push({ ...dot, tStart, tEnd: performance.now() })
+        show('validate', dot, true, null)
+        await sleep(pop, signal)
+      }
+    })
+    target(null)
+    const trials: Trial[] = fitted.map((est) => ({
+      est,
+      validation: computeValidation(valSamples.get(est) ?? [], windows, geometry, center),
+      correctLinePct: null,
+    }))
+    const validated = trials.filter((t) => validationPasses(t.validation))
+    if (validated.length === 0) return fail('accuracy', [...trials].sort(compareTrials)[0])
+
+    // 3. Dot check: a dot that steps along text-like lines, like a reader.
+    const layout = dotCheckLayout({
+      width, height, lines: 4, wordsPerLine: 6, linePitch: READING_LINE_PITCH, columnWidth: Math.min(700, width - 160),
+    })
+    show('dotcheck', null, false, null)
+    await sleep(1200, signal)
+    const t0 = performance.now() + 600
+    const steps: TargetStep[] = buildTargetSteps(layout, { t0, pauseMs: timing.dotPauseMs, lineStartExtraMs: timing.lineStartExtraMs })
+    const end = steps[steps.length - 1].tOff
+    show('dotcheck', { x: steps[0].x, y: steps[0].y }, false, null)
+    const dotSamples = await recordEach(validated.map((t) => t.est), async () => {
+      let shown: TargetStep | null = null
+      while (performance.now() < end + 300) {
+        await new Promise<void>((r) => requestAnimationFrame(() => r()))
+        if (signal.aborted) throw new DOMException('aborted', 'AbortError')
+        const step = targetAt(steps, performance.now())
+        if (step && step !== shown) {
+          shown = step
+          show('dotcheck', { x: step.x, y: step.y }, false, null)
+          target({ x: step.x, y: step.y })
+        }
+      }
+    })
+    show('dotcheck', null, false, null)
+    target(null)
+    for (const t of validated) {
+      const analysis = analyzeRecording(dotSamples.get(t.est) ?? [], layout.lines, geometry, DEFAULT_PIPELINE)
+      t.correctLinePct = analyzeTargetTest(analysis, steps, layout.lines, geometry, { maxLagMs: 600, stepMs: 20 }).sweepCorrectLinePct
+    }
+
+    // 4. Keep the best estimator that separates the lines; the others stop.
+    const ranked = [...validated].sort(compareTrials)
+    const winner = ranked.find(linesPass)
+    if (!winner) return fail('lines', ranked[0])
+    const v = winner.validation as ValidationResult
+    const outcome: Outcome = {
+      passed: true,
+      reason: null,
+      estimator: winner.est.id,
+      compared: estimators.length,
+      accuracyDeg: v.accuracyDeg,
+      precisionDeg: v.precisionRmsDeg,
+      accuracyXDeg: v.accuracyXDeg,
+      accuracyYDeg: v.accuracyYDeg,
+      correctLinePct: winner.correctLinePct,
+      effectiveHz: winner.est.effectiveHz(),
+      pointsUsed: v.pointsUsed,
+      geometry,
+    }
+    chooseEstimator(winner.est.id)
+    setCalibration({
+      estimator: winner.est.id,
+      accuracyDeg: outcome.accuracyDeg,
+      precisionDeg: outcome.precisionDeg,
+      accuracyXDeg: outcome.accuracyXDeg,
+      accuracyYDeg: outcome.accuracyYDeg,
+      correctLinePct: outcome.correctLinePct,
+      effectiveHz: outcome.effectiveHz,
+      geometry,
+      at: performance.now(),
+    })
+    return outcome
+  } finally {
+    target(null)
+  }
+}

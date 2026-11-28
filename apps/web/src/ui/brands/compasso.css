@@ -1,0 +1,9 @@
+/* Compasso: clinical-trust, the recommended direction.
+   World: the Brazilian clinical laboratory report, where every value sits next
+   to its reference interval. Its values are the defaults in ../tokens.css, so
+   this block only restates the brand name for tooling; switching back to
+   Compasso simply removes the other brands' overrides. */
+
+[data-brand='compasso'] {
+  --brand-id: compasso;
+}

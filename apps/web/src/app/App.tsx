@@ -1,51 +1,72 @@
-import { CONTRACT_VERSION } from '@dyssolution/gaze'
+// Shell: providers, the current step, the persistent footer (privacy badge,
+// claims footer on operator screens) and the hidden demo shortcuts:
+//   Shift+D  load the pre-recorded demo record and show the result
+//   #/observer  the observer view for a second window ("Modo apresentação")
+
 import { useEffect, useState } from 'react'
-import { getHealth } from '../lib/api.ts'
+import { useClaims } from '../i18n/claims.ts'
+import { LangProvider } from '../i18n/index.tsx'
+import { ObserverWindow } from '../features/reading/index.ts'
+import { DEMO_RECORD, PrivacyBadge } from '../features/results/index.ts'
+import { releaseGaze } from '../features/session/index.ts'
+import { useAgeSkin } from '../ui/age.ts'
+import { useBrandSwitcher } from '../ui/brands/index.tsx'
+import { FlowProvider, SURFACE, useFlow } from './flow.tsx'
+import { renderStep } from './steps.tsx'
 
-type ServerState = 'checking' | 'connected' | 'unreachable' | 'mismatch'
-
-const SERVER_TEXT: Record<ServerState, string> = {
-  checking: 'verificando…',
-  connected: 'conectado',
-  unreachable: 'sem resposta. Rode "npm run dev" na raiz do projeto.',
-  mismatch: 'conectado, mas com outra versão do contrato. Reinicie o servidor.',
+function useHash(): string {
+  const [hash, setHash] = useState(location.hash)
+  useEffect(() => {
+    const on = () => setHash(location.hash)
+    addEventListener('hashchange', on)
+    return () => removeEventListener('hashchange', on)
+  }, [])
+  return hash
 }
 
-/**
- * Placeholder shell. It shows that the three parts are wired together: this
- * app, the server (through /api) and the gaze package (the contract version).
- */
-export function App() {
-  const [server, setServer] = useState<ServerState>('checking')
+function Assessment() {
+  const flow = useFlow()
+  const claims = useClaims()
+  const step = flow.state.step
+  useAgeSkin(flow.state.record?.setup)
+
+  // The camera is only needed until the participant finishes.
+  useEffect(() => {
+    if (step === 'participantEnd' || step === 'result' || step === 'setup') releaseGaze()
+  }, [step])
 
   useEffect(() => {
-    let cancelled = false
-    getHealth()
-      .then((health) => {
-        if (!cancelled) setServer(health.contractVersion === CONTRACT_VERSION ? 'connected' : 'mismatch')
-      })
-      .catch(() => {
-        if (!cancelled) setServer('unreachable')
-      })
-    return () => {
-      cancelled = true
+    const onKey = (e: KeyboardEvent) => {
+      if (e.shiftKey && (e.key === 'D' || e.key === 'd') && !(e.target instanceof HTMLInputElement)) flow.load(DEMO_RECORD)
     }
-  }, [])
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [flow])
 
+  const operator = SURFACE[step] === 'operator'
   return (
-    <main className="page">
-      <h1>Dyssolution</h1>
-      <p className="lead">Leitura acompanhada pela webcam.</p>
-      <p className="notice">Projeto em construção. Não é um instrumento de diagnóstico.</p>
+    <div className="app" data-surface={SURFACE[step]} data-step={step}>
+      <main className="app-main">{renderStep(step, flow)}</main>
+      <footer className="app-footer">
+        <PrivacyBadge />
+        {operator && <span>{claims.footer}</span>}
+      </footer>
+    </div>
+  )
+}
 
-      <dl className="status">
-        <dt>Servidor</dt>
-        <dd data-testid="server-state" data-state={server}>
-          {SERVER_TEXT[server]}
-        </dd>
-        <dt>Contrato da sessão</dt>
-        <dd>versão {CONTRACT_VERSION}</dd>
-      </dl>
-    </main>
+export function App() {
+  const hash = useHash()
+  useBrandSwitcher()
+  return (
+    <LangProvider>
+      {hash.startsWith('#/observer') ? (
+        <ObserverWindow />
+      ) : (
+        <FlowProvider>
+          <Assessment />
+        </FlowProvider>
+      )}
+    </LangProvider>
   )
 }
