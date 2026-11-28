@@ -1,0 +1,30 @@
+{
+  "name": "dyssolution",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Webcam reading-session web app. Not a screening or diagnostic tool.",
+  "type": "module",
+  "engines": {
+    "node": "^22.18.0 || >=24.0.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "npm run dev -w @dyssolution/web",
+    "dev:api": "npm run dev -w @dyssolution/api",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build": "npm run build -w @dyssolution/web",
+    "smoke": "node apps/api/src/smoke.ts",
+    "check": "npm run typecheck && npm test && npm run build && npm run smoke"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2",
+    "vitest": "5.1.1"
+  }
+}

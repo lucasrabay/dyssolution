@@ -1,0 +1,8 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/gaze" },
+    { "path": "./apps/api" },
+    { "path": "./apps/web" }
+  ]
+}

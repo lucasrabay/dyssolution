@@ -1,0 +1,12 @@
+# Who reviews what. The last matching line wins.
+# GitHub only requests these reviews automatically on some plans; the rule in
+# CONTRIBUTING.md holds either way.
+
+# Product pair: add your usernames and remove the leading "# ".
+# /apps/ @username @username
+
+# Core pair
+/packages/gaze/ @lucasrabay
+/apps/web/src/features/session/ @lucasrabay
+/research/ @lucasrabay
+/docs/claims.md @lucasrabay

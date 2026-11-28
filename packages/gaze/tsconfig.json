@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "../../node_modules/.tmp/gaze.tsbuildinfo",
+    // No DOM here on purpose: the server imports this entry too. Code that
+    // needs the camera or the page goes behind a separate "./browser" entry.
+    "lib": ["ES2023"],
+    "module": "nodenext",
+    "types": []
+  },
+  "include": ["src"]
+}

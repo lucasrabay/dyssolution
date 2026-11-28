@@ -1,0 +1,33 @@
+# Decisions
+
+One short file per decision that outlives a chat: the licence, the estimators, data leaving the browser, product claims, and contract changes that break the other side.
+
+Name the file `NNNN-short-title.md` with the next number. Never rewrite an old decision; add a new one that replaces it and say so in both.
+
+## Template
+
+```markdown
+# NNNN. Title
+
+Date: YYYY-MM-DD · Status: accepted | replaced by NNNN
+
+## Context
+What forced the decision, in two or three sentences.
+
+## Decision
+What we do.
+
+## Why
+The reasons, and what we chose not to do.
+
+## Consequences
+What gets easier, what gets harder, and what would make us revisit it.
+```
+
+## Index
+
+| # | Decision |
+|---|---|
+| [0001](0001-one-repo-web-and-server.md) | One repository with a web app, a small server and a gaze package |
+| [0002](0002-two-estimators-and-the-licence.md) | Carry both estimators, pick one per session, and what that does to the licence |
+| [0003](0003-what-came-from-dysdetect.md) | What was copied from the prototype |
