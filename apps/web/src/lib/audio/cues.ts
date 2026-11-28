@@ -5,11 +5,12 @@
 // novelty voices: pickVoice() prefers natural, soft voices.
 
 import type { Lang } from '../../i18n/index.tsx'
+import { RECORDED } from './recorded.ts'
 
 export interface Cue {
   pt: string
   en: string
-  /** Set to true once /audio/pt/<id>.mp3 exists. */
+  /** @deprecated recordings are found by `npm run voice` (./recorded.ts). */
   recorded?: boolean
 }
 
@@ -34,7 +35,8 @@ export async function playCue(id: string, lang: Lang): Promise<void> {
   const cue = CUES[id]
   if (!cue) return
   stopCue()
-  if (cue.recorded) {
+  // A human recording (decision 0009) always wins over a synthetic voice.
+  if (RECORDED.has(`${lang}/${id}`) || cue.recorded) {
     const audio = new Audio(`/audio/${lang}/${id}.mp3`)
     current = audio
     await new Promise<void>((resolve) => {

@@ -142,6 +142,7 @@ let check: EstimatorCheck = NO_CHECK
 let startedAt: string | null = null
 /** The readings of the session so far, in the order they were read. */
 let readings: ReadingRecord[] = []
+let lastRecord: SessionRecord | null = null
 let luma:{ probe: LumaProbe; value: number | null; at: number } | null = null
 
 function params(): URLSearchParams {
@@ -371,8 +372,22 @@ export function sessionRecord(of: readonly ReadingRecord[] = readings): SessionR
   })
 }
 
+/**
+ * The record of the session that was last released, kept so that it can still
+ * be saved once the camera is off (the result screen comes after the release).
+ * Null when no session with a dot check or a reading has been released yet.
+ * It is replaced by the next session's; check its `startedAt` against the
+ * assessment it is meant for.
+ */
+export function lastSessionRecord(): SessionRecord | null {
+  return lastRecord
+}
+
 /** Turns the camera off, stops every estimator and forgets the calibration. Call when the assessment ends. */
 export function releaseGaze(): void {
+  // Only a session that did something is worth keeping; a second release of
+  // the same session (or one at the start of the next) must not wipe it.
+  if (readings.length > 0 || check !== NO_CHECK) lastRecord = sessionRecord()
   for (const est of estimators.values()) est.stop()
   estimators.clear()
   active = null

@@ -4,11 +4,12 @@
 // report. Wording follows decision 0007 (i18n/claims.ts): indicators, never a
 // level or a score. Participants never see this screen.
 
-import { useEffect, useMemo, useState } from 'react'
-import { useLang } from '../../i18n/index.tsx'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { fill, useLang } from '../../i18n/index.tsx'
 import { useClaims } from '../../i18n/claims.ts'
 import { Button, SimulatedTag } from '../../ui/components.tsx'
 import type { AssessmentRecord } from '../assessment/types.ts'
+import { lastSessionRecord } from '../session/index.ts'
 import { DEMO_RECORD, DEMO_RECORD_INCONCLUSIVE, DEMO_RECORD_LOW } from './demo.ts'
 import { dateLabel, participantLine } from './format.ts'
 import { outcomeOf } from './outcome.ts'
@@ -16,6 +17,7 @@ import { reasonText } from './parts.ts'
 import { reportContent } from './pdfContent.ts'
 import { publishReport } from './reportStore.ts'
 import { scoreRecord, voiceOnlyPossible } from './scoring.ts'
+import { buildSessionFile, canSave, deviceInfo, downloadSessionFile, sessionFileName, shouldAutoSave } from './sessionFile.ts'
 import { useResultStrings } from './strings.ts'
 import { buildPayload, summaryText } from './summary.ts'
 import './results.css'
@@ -55,6 +57,12 @@ function useDemoSwitch(given: AssessmentRecord): AssessmentRecord {
 
 type PdfState = 'idle' | 'busy' | 'error'
 
+/**
+ * Sessions whose data file was already saved by itself, by start time, with
+ * the file's name: a session is saved once, however often the screen renders.
+ */
+const autoSaved = new Map<string, string>()
+
 export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }: OperatorResultProps) {
   const t = useResultStrings()
   const c = useClaims()
@@ -80,6 +88,25 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
   }, [record])
 
   const simulated = Object.values(record.modules).some((m) => m.provenance === 'simulado')
+
+  // The session's data as a file on this computer (sessionFile.ts). While
+  // developing it is saved by itself when the result appears, so a session is
+  // not lost with the tab. It is the record the screen was given, never the
+  // demo it may be switched to.
+  const [savedFile, setSavedFile] = useState<string | null>(null)
+  const offerFile = canSave(window.location.search, import.meta.env.DEV)
+  const saveFile = useCallback(() => {
+    const name = sessionFileName(given)
+    downloadSessionFile(buildSessionFile(given, lastSessionRecord(), deviceInfo(), new Date()), name)
+    setSavedFile(name)
+    return name
+  }, [given])
+  useEffect(() => {
+    const already = autoSaved.get(given.startedAt)
+    setSavedFile(already ?? null)
+    if (already || !shouldAutoSave(window.location.search, import.meta.env.DEV, given)) return
+    autoSaved.set(given.startedAt, saveFile())
+  }, [given, saveFile])
 
   const downloadPdf = async () => {
     setPdf('busy')
@@ -191,6 +218,15 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
           {pdf === 'busy' ? t.pdfBusy : t.pdfButton}
         </Button>
       </section>
+
+      {offerFile && (
+        <section className="rs-data" aria-label={t.dataTitle} data-testid="session-file" data-saved={savedFile ?? ''}>
+          <p className="rs-muted">{savedFile ? fill(t.dataSaved, { file: savedFile }) : t.dataHint}</p>
+          <Button variant="ghost" onClick={saveFile}>
+            {savedFile ? t.dataAgain : t.dataButton}
+          </Button>
+        </section>
+      )}
 
       {/* The footer claim is in the app footer on every screen. */}
       {outcome.kind !== 'unmeasurable' && (
