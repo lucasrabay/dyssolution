@@ -21,6 +21,6 @@ src/stimuli/         the path of the moving dot
 
 The pipeline, in order: pad blinks, smooth, detect fixations, assign each fixation a line by counting the jumps back to the next line, classify the eye movements between fixations, compute the measures. `analyzeRecording` in `src/analysis/pipeline.ts` runs all of it.
 
-## What is not here yet
+## The browser entry
 
-The camera, the frame clock, the two estimators and calibration. They are still in the dysdetect prototype; see `docs/decisions/0003-what-came-from-dysdetect.md`. They need a browser, so they go behind a separate `./browser` entry.
+`@dyssolution/gaze/browser` holds the shared camera, the frame clock and the MediaPipe estimator (FaceLandmarker 0.10.35, wasm and model self-hosted under `apps/web/public/mediapipe`). It was written fresh rather than ported from dysdetect. WebGazer is not included (GPL, decision 0002). This entry is excluded from this package's own type check, which has no DOM; the web app checks it.

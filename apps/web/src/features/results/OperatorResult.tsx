@@ -10,6 +10,7 @@ import type { AssessmentRecord, ModuleId } from '../assessment/types.ts'
 import { DEMO_RECORD, DEMO_RECORD_INCONCLUSIVE, DEMO_RECORD_LOW } from './demo.ts'
 import { contextLabel, dateLabel, flagText, inUnit, modeLabel, num, participantLine, seconds } from './format.ts'
 import { LineTimes, type LineSeries } from './LineTimes.tsx'
+import { ReadingReplay } from '../reading/index.ts'
 import { LevelCopy, NextSteps, profileTexts, qualityValue, ScoreScale, useReasonText } from './parts.tsx'
 import { QrCode } from './QrCode.tsx'
 import { Report } from './Report.tsx'
@@ -416,7 +417,17 @@ function QualitySection({ record, scored }: { record: AssessmentRecord; scored: 
       {series.length > 0 && (
         <>
           <h3 className="rs-h3">{t.lineChartTitle}</h3>
-          <LineTimes series={series} />
+          {scored.gazeReliable ? (
+            <div className="rs-lines">
+              {oral?.texts.map((x, i) => (
+                <ReadingReplay key={x.textId} text={x} title={fill(t.lineChartOral, { n: i + 1 })} provenance={oral.provenance} />
+              ))}
+              {silent && <ReadingReplay text={silent.text} title={t.lineChartSilent} provenance={silent.provenance} />}
+            </div>
+          ) : (
+            // Gaze failed its quality gate: time per line only, no gaze measures.
+            <LineTimes series={series} />
+          )}
         </>
       )}
 

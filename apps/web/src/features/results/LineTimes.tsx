@@ -1,6 +1,6 @@
 // Time per line as a simple bar chart, drawn from lineTimesMs.
-// TODO: swap in the reading feature's ReadingReplay (fixations, return
-// sweeps, "não atribuível" lines over the text) once it is exported.
+// Used when gaze failed its quality gate; otherwise the result shows the
+// reading feature's ReadingReplay per text.
 
 import { fill, useLang } from '../../i18n/index.tsx'
 import { num, seconds } from './format.ts'
