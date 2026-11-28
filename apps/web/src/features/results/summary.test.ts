@@ -17,10 +17,10 @@ describe('formatting', () => {
     expect(num(2.25, 1, 'en')).toBe('2.3')
     expect(inUnit('pseudoword', 0.583, RESULT_STRINGS.pt, 'pt')).toBe('58%')
   })
-  it('explains the word-length flag with numbers and the reference', () => {
-    const f = scoreRecord(DEMO_RECORD).features.find((x) => x.id === 'wordLength')!
+  it('explains the reading-speed flag with numbers and the reference', () => {
+    const f = scoreRecord(DEMO_RECORD).features.find((x) => x.id === 'wcpm')!
     const text = flagText(f, RESULT_STRINGS.pt, 'pt', 3)
-    expect(text).toMatch(/^Palavras longas foram reconhecidas 2,\d× mais devagar que as curtas \(referência: ~1,4×/)
+    expect(text).toMatch(/^Leitura em voz alta: .*\d.*referência provisória para o 3º ano: ~80/)
   })
   it('has the same keys in both languages', () => {
     expect(Object.keys(RESULT_STRINGS.en).sort()).toEqual(Object.keys(RESULT_STRINGS.pt).sort())

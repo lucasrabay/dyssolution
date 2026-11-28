@@ -12,13 +12,8 @@ import type {
   AssessmentRecord,
   CalibrationResult,
   EnvironmentResult,
-  LexicalResult,
-  LexicalTrial,
   ModuleBase,
   OralReadingResult,
-  PhonologyResult,
-  PhonologyTrial,
-  QuestionnaireResult,
   ReadingTextResult,
   SilentReadingResult,
 } from '../assessment/types.ts'
@@ -43,69 +38,6 @@ function clock() {
     t += durationMs + 5_000
     return base
   }
-}
-
-// Words and LexPorBR-style pseudowords, 5 per syllable count (1–4).
-const WORDS: string[][] = [
-  ['sol', 'pé', 'mar', 'flor', 'pão'],
-  ['casa', 'bola', 'gato', 'pato', 'mesa'],
-  ['janela', 'sapato', 'boneca', 'cavalo', 'menino'],
-  ['borboleta', 'bicicleta', 'telefone', 'abacaxi', 'professora'],
-]
-const PSEUDOWORDS: string[][] = [
-  ['bim', 'tul', 'fás', 'pler', 'gon'],
-  ['lafo', 'gesu', 'tarpo', 'mibo', 'nefa'],
-  ['sapino', 'janoca', 'merubo', 'tavelo', 'fobalo'],
-  ['tamirola', 'pecubari', 'lomitesa', 'cabunelo', 'fidarope'],
-]
-
-function lexical(v: Variant, base: ModuleBase, r: () => number): LexicalResult {
-  const slow = v !== 'low'
-  // Median RT per syllable count, ms. Elevated: long words ≈ 2.3× short ones.
-  const wordRt = slow ? [1040, 1160, 2300, 2720] : [800, 900, 1140, 1300]
-  const pseudoRt = slow ? [1500, 1700, 2900, 3400] : [1050, 1150, 1450, 1650]
-  // Which items are answered wrongly (index within the 20 of each kind).
-  const wordErrors = slow ? [13, 17] : [18]
-  const pseudoErrors = slow ? [2, 6, 9, 11, 12, 14, 16, 18] : [12, 17]
-  const noAnswer = slow ? [19] : []
-  const trials: LexicalTrial[] = []
-  const add = (item: string, isWord: boolean, syllables: number, i: number, rt: number, errors: number[]) => {
-    const missed = !isWord && noAnswer.includes(i)
-    const wrong = errors.includes(i)
-    trials.push({
-      item,
-      isWord,
-      syllables,
-      letters: [...item].length,
-      answeredWord: missed ? null : wrong ? !isWord : isWord,
-      correct: !missed && !wrong,
-      rtMs: missed ? null : Math.round(rt * (0.88 + 0.24 * r())),
-    })
-  }
-  for (let s = 0; s < 4; s++) {
-    WORDS[s].forEach((w, j) => add(w, true, s + 1, s * 5 + j, wordRt[s], wordErrors))
-    PSEUDOWORDS[s].forEach((w, j) => add(w, false, s + 1, s * 5 + j, pseudoRt[s], pseudoErrors))
-  }
-  // Interleave words and pseudowords the way the module presents them.
-  const order = trials.map((t) => ({ t, k: r() })).sort((a, b) => a.k - b.k)
-  return { ...base, trials: order.map((o) => o.t) }
-}
-
-function phonology(v: Variant, base: ModuleBase, r: () => number): PhonologyResult {
-  // Elevated: 7/8 syllables, 5/8 phonemes (75%, below the reference but not flagged).
-  const wrong = v === 'low' ? [5, 13] : [6, 10, 12, 15]
-  const trials: PhonologyTrial[] = []
-  for (let i = 0; i < 16; i++) {
-    const level = i < 8 ? 'silaba' : 'fonema'
-    trials.push({
-      itemId: `${level}-${(i % 8) + 1}`,
-      level,
-      task: i % 2 === 0 ? 'inicio' : 'fim',
-      correct: !wrong.includes(i),
-      rtMs: Math.round((level === 'silaba' ? 1900 : 2600) * (v === 'low' ? 0.8 : 1.1) * (0.8 + 0.4 * r())),
-    })
-  }
-  return { ...base, trials }
 }
 
 function session(textId: string, startedAt: string, readingMs: number, lineTimes: (number | null)[], v: Variant, r: () => number): TextGazeRecord {
@@ -217,20 +149,6 @@ function silentReading(v: Variant, base: ModuleBase, r: () => number): SilentRea
   }
 }
 
-function questionnaire(v: Variant, base: ModuleBase): QuestionnaireResult {
-  const low = v === 'low'
-  return {
-    ...base,
-    respondent: 'responsavel',
-    arhq: low ? [1, 0, 1, 1, 0] : [3, 2, 3, 2, 2],
-    teacher: low ? [1, 0, 1, 1] : [2, 2, 1, 2],
-    wearsGlasses: false,
-    eyeExamLastYear: low,
-    literacyLanguage: 'pt-BR',
-    familyHistory: !low,
-  }
-}
-
 function build(v: Variant): AssessmentRecord {
   const r = rng(v === 'low' ? 7 : 42)
   const at = clock()
@@ -253,22 +171,16 @@ function build(v: Variant): AssessmentRecord {
     attempts: bad ? 2 : 1,
     passed: !bad,
   }
-  const phon = phonology(v, at(88_000), r)
-  const lex = lexical(v, at(118_000), r)
   const oral = oralReading(v, at(215_000), r)
   const silent = silentReading(v, at(64_000), r)
-  const quest = questionnaire(v, at(85_000))
   return {
     setup: { context: 'escola', ageBand: '6-9', age: 8, schoolYear: 3, sensorMode: 'camera-voz' },
     startedAt: new Date(START).toISOString(),
     modules: {
       environment,
       calibration,
-      phonology: phon,
-      lexical: lex,
       oralReading: oral,
       silentReading: silent,
-      questionnaire: quest,
     },
     skipped: {},
   }

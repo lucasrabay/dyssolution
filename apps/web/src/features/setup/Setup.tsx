@@ -31,10 +31,10 @@ const useS = defineStrings('setup', {
     sensors: 'Sensores',
     sensorsHint: 'Se a câmera ou o microfone falharem, a avaliação continua com menos sensores e o resultado diz o que não foi medido.',
     camVoz: 'Câmera + voz',
-    camVozHint: 'Olhar, voz e toque. A avaliação mais completa.',
+    camVozHint: 'Olhar e voz durante a leitura. A medida completa.',
     recommended: 'Recomendado',
     voz: 'Só voz',
-    vozHint: 'Sem câmera. Voz e toque.',
+    vozHint: 'Sem câmera. Só o tempo e a voz da leitura.',
     toque: 'Só toque',
     toqueHint: 'Sem câmera nem microfone. Tarefas de toque e questionário.',
     planTitle: 'O que esta sessão mede',
@@ -87,10 +87,10 @@ const useS = defineStrings('setup', {
     sensors: 'Sensors',
     sensorsHint: 'If the camera or microphone fails, the assessment continues with fewer sensors and the result says what was not measured.',
     camVoz: 'Camera + voice',
-    camVozHint: 'Gaze, voice and touch. The most complete assessment.',
+    camVozHint: 'Gaze and voice while reading. The full measure.',
     recommended: 'Recommended',
     voz: 'Voice only',
-    vozHint: 'No camera. Voice and touch.',
+    vozHint: 'No camera. Reading time and voice only.',
     toque: 'Touch only',
     toqueHint: 'No camera or microphone. Touch tasks and questionnaire.',
     planTitle: 'What this session measures',
@@ -135,8 +135,6 @@ const SENSOR_ICON: Record<Sensor, IconName> = { camera: 'camera', mic: 'mic', to
  */
 const PLAN: { key: 'stepCalibration' | 'stepPhonology' | 'stepRan' | 'stepLexical' | 'stepOral' | 'stepSilent'; min: number; sensors: Sensor[]; needs: 'camera' | 'mic' | null }[] = [
   { key: 'stepCalibration', min: 1.5, sensors: ['camera'], needs: 'camera' },
-  { key: 'stepPhonology', min: 1.5, sensors: ['touch'], needs: null },
-  { key: 'stepLexical', min: 1.5, sensors: ['touch'], needs: null },
   { key: 'stepOral', min: 2.5, sensors: ['mic', 'camera'], needs: 'mic' },
   { key: 'stepSilent', min: 1, sensors: ['camera'], needs: 'camera' },
 ]
@@ -204,7 +202,6 @@ export function OperatorSetup({ onStart }: { onStart: (setup: Setup) => void }) 
             options={[
               { id: 'camera-voz', label: s.camVoz, hint: s.camVozHint, icon: ['camera', 'mic'], badge: s.recommended },
               { id: 'voz', label: s.voz, hint: s.vozHint, icon: 'mic' },
-              { id: 'toque', label: s.toque, hint: s.toqueHint, icon: 'touch' },
             ]}
           />
 

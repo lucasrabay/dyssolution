@@ -134,14 +134,16 @@ export interface ScoreOptions {
 }
 
 /** Fewest core modules that must carry data for a result. */
-export const MIN_CORE_MODULES = 2
+export const MIN_CORE_MODULES = 1
 /** Core flags needed for "elevado". */
 export const ELEVATED_CORE_FLAGS = 2
 export const MAX_FLAGS = 5
 
-// RAN is out of the flow (team decision 2026-11-28), so it is neither core nor listed as not measured.
-const CORE_MODULES: ModuleId[] = ['phonology', 'lexical', 'oralReading']
-export const MEASURING_MODULES: ModuleId[] = ['calibration', 'phonology', 'lexical', 'oralReading', 'silentReading', 'questionnaire']
+// The flow is the reading only (team decision 2026-11-28): the task modules
+// still score if a record carries them, but they are neither core nor listed
+// as not measured.
+const CORE_MODULES: ModuleId[] = ['oralReading', 'silentReading']
+export const MEASURING_MODULES: ModuleId[] = ['calibration', 'oralReading', 'silentReading']
 const GAZE_MODULES: ModuleId[] = ['calibration', 'silentReading']
 
 const WEIGHT_CORE = 1
@@ -307,7 +309,7 @@ export function eyeVoiceSpanFeature(oral: OralReadingResult): Feature | null {
     id: 'eyeVoiceSpan',
     domain: 'olhar',
     module: 'oralReading',
-    core: false,
+    core: true,
     value: words,
     band: EYE_VOICE_SPAN_WORDS,
     direction: 'lower-worse',
@@ -323,7 +325,7 @@ export function silentWpmFeature(silent: SilentReadingResult, year: number | nul
     id: 'silentWpm',
     domain: 'olhar',
     module: 'silentReading',
-    core: false,
+    core: true,
     value: t.wordCount / (t.readingMs / 60000),
     band: silentWpmBand(year),
     direction: 'lower-worse',
@@ -496,7 +498,12 @@ export function scoreRecord(record: AssessmentRecord, options: ScoreOptions = {}
   const gazeReliable = gaze && !reasons.some((r) => r === 'calibration' || r === 'camera' || r === 'lines')
 
   const coreFlagCount = features.filter((f) => f.core && f.flagged).length
-  const level: Level = reasons.length ? 'inconclusivo' : coreFlagCount >= ELEVATED_CORE_FLAGS ? 'elevado' : 'baixo'
+  // With fewer core measures than the threshold (voice only: reading speed
+  // alone), every measured one must be flagged. Reading speed alone separates
+  // well in Brazilian children (AUC 0.85-0.97, Cogo-Moreira 2023).
+  const coreMeasured = features.filter((f) => f.core).length
+  const needed = Math.max(1, Math.min(ELEVATED_CORE_FLAGS, coreMeasured))
+  const level: Level = reasons.length ? 'inconclusivo' : coreFlagCount >= needed ? 'elevado' : 'baixo'
 
   const flags = features
     .filter((f) => f.flagged)
