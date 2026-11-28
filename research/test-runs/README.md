@@ -40,6 +40,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T10](#t10--session-data-file-lucas) | 11-28 | automated | Session data file saved at the result | Pass; no real session end to end yet |
 | [T11](#t11--simulated-reader-after-the-merge-with-main) | 11-28 | simulated reader | Typical vs dyslexic reader on the new reading screen | Pass: 5.3 s vs 19.4 s on screen 1 |
 | [T12](#t12--screen-width-estimate-vitor-pr-34) | 11-28 | automated | Screen width estimated, not assumed | e2e fail: record carries the estimate |
+| [T13](#t13--new-logo-in-the-app-favicon-and-pdf) | 11-28 | automated | New D mark in app, favicon, PDF | Pass, all 4 directions |
 
 ---
 
@@ -175,6 +176,20 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 - **Kind:** automated (CI: unit tests and e2e)
 - **Outcome:** unit tests pass (543; the estimate is within 8% on 10 laptop screens and 12% on monitors, against 43–50% off for the fixed 30 cm). **e2e fails:** `e2e/session.spec.ts:47` expects `screen.widthCm` null and gets the estimate.
 - **Problems:** the record's `screen.widthCm` means "measured, or null where a default was used" (`contract.ts`). An estimate there hides that it was guessed. → changes requested on #34: use the estimate for the degrees, keep the record null (or a contract change with both pairs).
+
+### T13 · New logo in the app, favicon and PDF
+- **Date / build:** 2026-11-28 · branch `product/logo-d-mark`
+- **Kind:** automated (headless Chrome under `npm run dev`; the PDF from the Shift+D demo)
+- **What we did:**
+  - screenshotted the setup header in the four visual directions;
+  - loaded `/favicon.svg`;
+  - downloaded and rendered the demo PDF.
+- **Outcome:**
+  - **App:** the D mark shows in every direction, coloured by its tokens.
+  - **Favicon:** served.
+  - **PDF:** the mark sits beside "DYSSOLUTION" in the header.
+  - **Checks:** no page errors; `npm run check` 543 tests.
+- **Problems:** none. `docs/ux/brands.html` still shows the old per-direction marks (noted in `docs/ux/logo.md`).
 
 ---
 
