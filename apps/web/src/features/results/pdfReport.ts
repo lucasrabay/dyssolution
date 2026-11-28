@@ -5,6 +5,7 @@
 import type { PDFFont, PDFPage, RGB } from 'pdf-lib'
 import { encodeQr } from './qr.ts'
 import type { Block, ReportContent } from './pdfContent.ts'
+import { MARK_D, MARK_EYE, MARK_GRID, MARK_PUPIL } from '../../ui/brands/mark.ts'
 
 const A4 = { w: 595.28, h: 841.89 }
 const M = { x: 50, top: 56, bottom: 64 }
@@ -96,8 +97,15 @@ export async function buildReportPdf(content: ReportContent, qrText: string): Pr
     }),
   )
   const headWidth = WIDTH - qrSize - 20
-  page.drawText('DYSSOLUTION', { x: M.x, y: y - 9, size: 9, font: bold, color: accent })
-  y -= 22
+  // The mark (ui/brands/mark.ts) beside the name. drawSvgPath puts the path's
+  // origin at (x, y) and draws downwards, as in SVG.
+  const markPt = 22
+  const ms = markPt / MARK_GRID
+  page.drawSvgPath(MARK_D, { x: M.x, y, scale: ms, color: ink })
+  page.drawSvgPath(MARK_EYE, { x: M.x, y, scale: ms, color: rgb(1, 1, 1) })
+  page.drawCircle({ x: M.x + MARK_PUPIL.cx * ms, y: y - MARK_PUPIL.cy * ms, size: MARK_PUPIL.r * ms, color: accent })
+  page.drawText('DYSSOLUTION', { x: M.x + markPt + 6, y: y - markPt / 2 - 3.5, size: 10, font: bold, color: ink })
+  y -= markPt + 12
   write(content.title, { font: bold, size: 20, width: headWidth, gap: 2 })
   write(content.subtitle, { size: 10, color: muted, width: headWidth, gap: 2 })
   y = Math.min(y, qy - 4)
