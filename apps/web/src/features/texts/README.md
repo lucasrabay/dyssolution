@@ -22,6 +22,11 @@ A measured text (`MeasuredText`):
 - CAIXA ALTA is used under 8 years or in 1º–2º ano, which the setup no longer offers;
 - `baseTextId` and `textTitle` map a screen id back to its text.
 
+**`short.ts`** (added by the core pair): the short session, `?short=1`, for a person who is only helping to try the app on their computer.
+- `sessionTexts(set, short)` is what the reading modules read: the whole set, or the warm-up, the first oral text and the silent text, each cut to its first three screens;
+- a text that was cut has no question, because its answer may be in a screen left out;
+- it is not a result: one text errs by about a school year in reading speed, and a cut text is shorter than the research asks for. The texts themselves are not changed.
+
 **`validate.ts`:** `validateText` checks one screen:
 - line count (3–5);
 - stray spaces;

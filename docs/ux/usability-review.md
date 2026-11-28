@@ -1,6 +1,6 @@
 # Usability review, 2026-11-28
 
-**Method:** a walk through the whole flow at 1440×900 and at 1366×768, the common school laptop. It ran `?sim=1` in headless Chrome on `main` at 02dd31d, with every screen captured (test log T15). Each screen was then read against `docs/ux-brief.md` and outside guidance. **The bar is the team's: sober, almost clinical.** The app is mostly there; what is left is consistency, and operator controls showing on the child's screens.
+**Method:** a walk through the whole flow at 1440×900 and at 1366×768, the common school laptop. It ran `?sim=1` in headless Chrome on `main` at 02dd31d, with every screen captured (test log T18). Each screen was then read against `docs/ux-brief.md` and outside guidance. **The bar is the team's: sober, almost clinical.** The app is mostly there; what is left is consistency, and operator controls showing on the child's screens.
 
 ## Fix first: the measurement or the flow is at stake
 

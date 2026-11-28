@@ -170,17 +170,25 @@ export function mergeReadings(textId: string, records: readonly ReadingRecord[])
 }
 
 /**
- * Share of the text's lines the gaze put a time on, percent. Null without a
- * session (no camera). With one whose gaze could not be measured it is 0:
- * no line got a time, which is what the result's quality gate has to see.
+ * Share of a text's lines the gaze put a time on, percent, counted over the
+ * screens it was read in. Null without a session (no camera).
+ *
+ * It is counted screen by screen and not from the joined text, because the
+ * joined text's gaze is all or nothing (mergeReadings): one screen off by a
+ * line change leaves the text with no gaze result, while the gaze still timed
+ * the lines of every other screen. A screen whose gaze could not be measured
+ * counts as lines with no time; only a text with no measured screen is 0.
  */
-export function assignableLinePct(session: ReadingRecord | null, lineCount: number): number | null {
-  if (!session) return null
-  if (session.gaze.status !== 'measured') return 0
-  const lines = session.gaze.measures.lineDwellMs
-  const count = Math.max(lineCount, lines.length)
-  if (count === 0) return null
-  return Math.round((100 * lines.filter((ms) => ms !== null && ms > 0).length) / count)
+export function assignableLinePct(screens: readonly Pick<ReadingTextResult, 'session' | 'lineCount'>[]): number | null {
+  if (screens.every((s) => s.session === null)) return null
+  let lines = 0
+  let timed = 0
+  for (const s of screens) {
+    const dwell = s.session?.gaze.status === 'measured' ? s.session.gaze.measures.lineDwellMs : []
+    lines += Math.max(s.lineCount, dwell.length)
+    timed += dwell.filter((ms) => ms !== null && ms > 0).length
+  }
+  return lines === 0 ? null : Math.round((100 * timed) / lines)
 }
 
 /** Lines the replay marks "não atribuível": no time could be put on them. */

@@ -45,6 +45,13 @@ export interface SessionFile {
   }
   /** Free text the operator may add by hand after saving: the monitor's size, glasses, anything unusual. */
   note: string
+  /**
+   * 'short' for a session opened with `?short=1`: one text aloud and one
+   * silent, each cut to its first screens (texts/short.ts). Such a session
+   * shows whether the measuring works on a computer; its reading speeds are
+   * not comparable with a full session's.
+   */
+  sessionLength: 'full' | 'short'
   /** What the session used where nothing was measured. A record's `screen` has null there. */
   assumedScreen: { widthCm: number; distanceCm: number }
   /** The session contract's record: the dot check, the screen, every reading. Null when no session ran. */
@@ -55,12 +62,19 @@ export interface SessionFile {
 }
 
 /** The file's content. Pure: everything it needs is passed in. */
-export function buildSessionFile(assessment: AssessmentRecord, session: SessionRecord | null, device: DeviceInfo, now: Date): SessionFile {
+export function buildSessionFile(
+  assessment: AssessmentRecord,
+  session: SessionRecord | null,
+  device: DeviceInfo,
+  now: Date,
+  sessionLength: SessionFile['sessionLength'] = 'full',
+): SessionFile {
   return {
     format: SESSION_FILE_FORMAT,
     savedAt: now.toISOString(),
     app: { commit: typeof __APP_COMMIT__ === 'string' ? __APP_COMMIT__ : 'unknown', contractVersion: CONTRACT_VERSION },
     note: '',
+    sessionLength,
     assumedScreen: { ...ASSUMED_SCREEN },
     // A session record left over from an earlier assessment is not this one's.
     session: session && session.startedAt >= assessment.startedAt ? session : null,

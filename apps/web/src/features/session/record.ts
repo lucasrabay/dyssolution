@@ -30,6 +30,12 @@ export interface RecordedGaze {
   accuracyDeg: number | null
   /** Whether the dot check passed. */
   checkPassed: boolean
+  /**
+   * How long after the text appears a large leftward movement is still the
+   * eyes arriving, not a line change. Absent: the pipeline's default, for a
+   * reading that started with the eyes on the first word.
+   */
+  startGraceMs?: number
 }
 
 export interface ReadingInput {
@@ -52,9 +58,13 @@ export function readingRecord(input: ReadingInput): ReadingRecord {
 
   // Camera frames are stamped with the time they were shown, so the first to
   // arrive after the text appears can be from before it. Those are not reading.
+  const pipeline =
+    gaze?.startGraceMs === undefined
+      ? DEFAULT_PIPELINE
+      : { ...DEFAULT_PIPELINE, sweep: { ...DEFAULT_PIPELINE.sweep, startGraceMs: gaze.startGraceMs } }
   const gazePart = gaze
     ? gazeResult(
-        analyzeRecording(gaze.samples.filter((s) => s.t >= startT && s.t <= endT), gaze.layout.lines, gaze.geometry, DEFAULT_PIPELINE),
+        analyzeRecording(gaze.samples.filter((s) => s.t >= startT && s.t <= endT), gaze.layout.lines, gaze.geometry, pipeline),
         { checkPassed: gaze.checkPassed, accuracyDeg: gaze.accuracyDeg },
       )
     : gazeNotRecorded(text)

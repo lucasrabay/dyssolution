@@ -136,7 +136,16 @@ const estimators = new Map<ProviderId, RunningEstimator>()
 const starting = new Map<ProviderId, Promise<RunningEstimator>>()
 let active: ProviderId | null = null
 let calibration: GazeCalibration | null = null
-let distanceCm: number | null = null
+/**
+ * The reader's recent distances from the screen, cm, newest last: the
+ * environment check reads one 5 times a second. The degrees use their median,
+ * never the last one alone: that one is read as the reader reaches for
+ * Continuar, often leaning in, and a 47 cm reading for a 60 cm reader made a
+ * 3.6 degree calibration read 4.6 and fail.
+ */
+let distanceReadings: number[] = []
+/** About 5 s of readings: long enough to outvote a lean, short enough to follow a move. */
+const DISTANCE_WINDOW = 25
 /** Measured during onboarding; a property of the laptop, so it outlives one reader. */
 let screenWidthCm: number | null = null
 /** How the last dot check ended, pass or fail: what the session record reports. */
@@ -382,7 +391,7 @@ export function sessionRecord(of: readonly ReadingRecord[] = readings): SessionR
   return assembleSessionRecord({
     startedAt: startedAt ?? new Date().toISOString(),
     // Measured or given values only: an estimate would hide that it was guessed (contract.ts, SessionRecord.screen).
-    screen: { widthCm: screenWidthCm, distanceCm },
+    screen: { widthCm: screenWidthCm, distanceCm: steadyDistanceCm() },
     check,
     readings: of,
   })
@@ -412,7 +421,7 @@ export function releaseGaze(): void {
   startedAt = null
   readings = []
   // The next reader sits somewhere else.
-  distanceCm = null
+  distanceReadings = []
   luma = null
   setTruthTarget(null)
   // An estimator still loading finds the video gone and stops itself.
@@ -420,7 +429,17 @@ export function releaseGaze(): void {
 }
 
 export function noteDistanceCm(cm: number | null): void {
-  if (cm !== null && Number.isFinite(cm)) distanceCm = cm
+  if (cm === null || !Number.isFinite(cm)) return
+  distanceReadings.push(cm)
+  if (distanceReadings.length > DISTANCE_WINDOW) distanceReadings.shift()
+}
+
+/** The median of the recent distance readings, or null before the first. */
+function steadyDistanceCm(): number | null {
+  if (distanceReadings.length === 0) return null
+  const sorted = [...distanceReadings].sort((a, b) => a - b)
+  const mid = sorted.length >> 1
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2
 }
 
 /**
@@ -438,14 +457,14 @@ export function estimatedScreen(): ScreenSizeEstimate | null {
  * it is `?screenCm=`, or the one measured during onboarding (setScreenWidthCm),
  * or else estimated from the platform and the screen's size in CSS px
  * (estimatedScreen), and only failing that assumed (ASSUMED_SCREEN in the gaze
- * package, a 13-14" laptop). The distance is the one estimated from the face
- * width in the environment check, or `?distCm=`, or the assumed one.
+ * package, a 13-14" laptop). The distance is the median of the ones estimated
+ * from the face width in the environment check (noteDistanceCm), or `?distCm=`, or the assumed one.
  */
 export function sessionGeometry(): ScreenGeometry {
   return screenGeometry({
     screenWidthPx: window.screen.width,
     screenWidthCm: screenWidthInUse().widthCm,
-    distanceCm: urlNumber('distCm') ?? distanceCm,
+    distanceCm: urlNumber('distCm') ?? steadyDistanceCm(),
   })
 }
 

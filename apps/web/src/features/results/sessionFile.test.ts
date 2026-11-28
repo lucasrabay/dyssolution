@@ -51,7 +51,12 @@ describe('buildSessionFile', () => {
     expect(file.assessment).toBe(REAL)
     expect(file.device).toEqual(DEVICE)
     expect(file.assumedScreen).toEqual({ widthCm: 30, distanceCm: 60 })
+    expect(file.sessionLength).toBe('full')
     expect(JSON.parse(JSON.stringify(file))).toEqual(file)
+  })
+
+  it('says when the session was the short one', () => {
+    expect(buildSessionFile(REAL, null, DEVICE, now, 'short').sessionLength).toBe('short')
   })
 
   it('leaves out a session record left over from an earlier assessment', () => {

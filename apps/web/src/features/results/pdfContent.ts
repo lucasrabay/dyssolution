@@ -29,7 +29,16 @@ export interface ReportContent {
   blocks: Block[]
 }
 
-export function reportContent(record: AssessmentRecord, scored: Scored, t: ResultStrings, c: Claims, lang: Lang, now = new Date()): ReportContent {
+export function reportContent(
+  record: AssessmentRecord,
+  scored: Scored,
+  t: ResultStrings,
+  c: Claims,
+  lang: Lang,
+  now = new Date(),
+  /** `short`: the session was the short one for trying the app out (texts/short.ts); the report says so. */
+  opts: { short?: boolean } = {},
+): ReportContent {
   const blocks: Block[] = []
   const o = outcomeOf(scored)
   const m = record.modules
@@ -48,6 +57,7 @@ export function reportContent(record: AssessmentRecord, scored: Scored, t: Resul
     ],
   })
   if (simulated) blocks.push({ kind: 'para', text: t.simulatedNote, tone: 'muted' })
+  if (opts.short) blocks.push({ kind: 'para', text: t.shortNote, tone: 'muted' })
 
   // Result.
   blocks.push({ kind: 'heading', text: t.rpResult })

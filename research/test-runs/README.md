@@ -42,7 +42,10 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T12](#t12--screen-width-estimate-vitor-pr-34) | 11-28 | automated | Screen width estimated, not assumed | e2e fail: record carries the estimate |
 | [T13](#t13--new-logo-in-the-app-favicon-and-pdf) | 11-28 | automated | New D mark in app, favicon, PDF | Pass, all 4 directions |
 | [T14](#t14--keep-still-and-glasses-notes-vitor) | 11-28 | automated | Keep-still and glasses notes on the camera check | Pass |
-| [T15](#t15--usability-walk-at-two-screen-sizes) | 11-28 | automated | Whole flow captured at 1440×900 and 1366×768 | 13 findings; reading screen scrolls at 768 px |
+| [T15](#t15--the-start-dot-only-at-the-start-of-a-text-lucas) | 11-28 | simulated reader | Start dot on continued screens | Pass: 5 dots in 12 screens, was 12 |
+| [T16](#t16--short-session-for-trying-the-app-out-lucas) | 11-28 | simulated reader | `?short=1`: one text aloud, one silent | Pass: 7 screens for an adult, was 36 |
+| [T17](#t17--first-real-session-with-a-data-file) | 11-28 | manual, real reader | Full adult session, camera and voice | "Could not be measured", wrongly: 0% of lines shown for 72% |
+| [T18](#t18--usability-walk-at-two-screen-sizes) | 11-28 | automated | Whole flow captured at 1440×900 and 1366×768 | 13 findings; reading screen scrolls at 768 px |
 
 ---
 
@@ -199,8 +202,52 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 - **Outcome:** both notes show on the camera check, real and `?sim=1`, only when the camera is used. `npm run check` 540 tests; CI check and e2e pass.
 - **Problems:** none found. Still to see with a real reader: whether "fique parado" holds through a whole session, and how often readers take their glasses off.
 
-### T15 · Usability walk at two screen sizes
-- **Date / build:** 2026-11-28 · main 02dd31d
+### T15 · The start dot only at the start of a text (Lucas)
+- **Date / build:** 2026-11-28 · PR #37
+- **Kind:** simulated reader, headless Chromium, production build, `?sim=1`, 3º ano
+- **What we did:** walked the whole flow with Enter and recorded, for each reading screen, whether the dot on the first word was shown
+- **Outcome:** 12 reading screens, the dot on 5 of them: the warm-up and the first screen of each of the four texts. Before, it was on all 12 (and on all 36 for an adult). The flow reached the result with no page errors.
+- **Problems:**
+  - testers reported the sessions as too long, which is what prompted this. The adult set is 36 screens and about 960 words; before #20 it was 5 screens. → a short session for testers, T16
+  - a screen that continues a text now starts with the eyes at the end of the screen before. Its reading allows one second for them to arrive; not yet tried with a real reader.
+  - with no dot between screens, a second press of Enter would end the next screen unread. → Enter is ignored for the first 0.8 s of a screen (same PR).
+
+### T16 · Short session for trying the app out (Lucas)
+- **Date / build:** 2026-11-28 · the pull request that adds this entry, on top of #37
+- **Kind:** simulated reader, headless Chromium, production build, `?sim=1`
+- **What we did:** walked the whole flow with Enter four times: `?short=1` as an adult and as 3º ano, the full session as 3º ano, and `?short=1` as an adult again pressing Enter a second time right after every screen appeared
+- **Outcome:**
+
+  | Session | Reading screens | Dots | Questions |
+  |---|---|---|---|
+  | Short, adult | 7 (was 36) | 3 | 0 |
+  | Short, 3º ano | 6 (was 12) | 3 | 2 |
+  | Full, 3º ano | 12 | 5 | 4 |
+
+  - The short session's result screen says "Sessão curta, para testar o aplicativo… Não vale como resultado."
+  - All 7 second presses of Enter were ignored.
+  - Every run reached the result with no page errors.
+- **Problems:**
+  - a short session is not a result: one text errs by about a school year in reading speed, and an adult's cut texts are about 85 words each where the research asks for 230 (190 words in the whole session, against 959). Its file says `sessionLength: "short"` so it is kept apart.
+  - not yet tried by a person.
+
+### T17 · First real session with a data file
+- **Date / build:** 2026-11-28 · main dc8db85 (before the dot fix, the Enter guard and the screen-width estimate)
+- **Kind:** manual, real reader (adult). Read from the session's data file only; the file stays outside git.
+- **Setup:** 18+, camera + voice, full session (36 reading screens, about 8 minutes), a MacBook in fullscreen, Chrome, screen width not measured (30 cm assumed). Glasses and light not noted: the file's `note` was left empty.
+- **Outcome:** the result said the reading could not be measured, for one reason: "Só 0% das linhas puderam ser atribuídas ao olhar".
+  - **The measuring itself worked.** About 30 samples per second, 100% valid; calibration 2.5°; dot check 100% of lines right.
+  - **Gaze per screen:** 22 of the 25 screens that were really read gave a gaze result. The 3 that did not were each off by one line change.
+  - **Silent text:** 7 of 9 screens measured, 72% of its lines timed, 227 words per minute.
+- **Problems:**
+  - **0% shown for 72%.** A text's gaze is all or nothing over its screens (`mergeReadings`), and the line share was taken from the joined text, so two screens off by one line change gave 0 and the session was refused. → fixed in the pull request that adds this entry: the share is counted over the screens. With it, the same record scores as measured, with no indicators.
+  - **One bad screen still voids a text's gaze measures.** At 22 of 25 screens, a 9-screen text passes whole about one time in three. → open: keep the measured screens, or shorter texts (decision 0006)
+  - **The third text aloud was pressed through:** 55 s on its first screen, then nine screens in under 2 s, recorded as readings at thousands of words per minute. → the Enter guard of #37 stops the fast presses; a floor on reading time is still open
+  - **Voice heard almost nothing:** `no-speech` on 24 of the 26 screens read aloud, so no reading speed aloud. The file cannot say whether the reader went quiet or the detector missed the speech. → open
+  - **The quality table read "27 de 27" line changes** for the silent text: a screen with one too few and a screen with one too many cancel in the sum. → open
+
+### T18 · Usability walk at two screen sizes
+- **Date / build:** 2026-11-28 · main 02dd31d (before T15 to T17 above; numbered after them because they merged first)
 - **Kind:** automated (headless Chrome, `?sim=1`, fake camera and microphone, Enter only, first answer clicked)
 - **What we did:** walked setup → result twice, at 1440×900 and 1366×768, and captured all 20 screens. We then measured font sizes and checked what fits above the fold.
 - **Outcome:**
@@ -208,6 +255,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
   - **Font size:** smallest 13 px.
   - **Above the fold at 1366×768:** "Começar avaliação" is visible on setup without scrolling.
 - **Problems:** see `docs/ux/usability-review.md`. The one that touches measurement: **at 1366×768 the reading page is 821 px tall** (the privacy badge under the stage), so it can scroll while the child reads. → open
+- **Files:** `T18-usability-walk/` (`driver.mjs` reruns it: start `npm run dev`, then `node driver.mjs <folder for the screenshots> 1366x768`)
 
 ---
 
@@ -220,10 +268,14 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | T05, T06 | Eye–voice span can't be judged with a looped fake microphone | Test with a team member reading aloud |
 | T04 | After a failed calibration, camera-only still offers "só com voz" | Offer redo, or end without gaze |
 | T04 | Camera-only measures one silent text, not three | Read the oral texts silently in that mode |
-| T02, T15 | Questions and the hand-off screen need a click | Equal full-width answers with keys 1–3 (review #3) |
-| T15 | Reading page scrolls at 1366×768; operator buttons on the child's screens | `docs/ux/usability-review.md` #1, #2 |
-| — | No test with a real reader yet | Team members first; children only after CEP approval |
-| T10, T12 | Session file not yet tried on a real session; screen size assumed (estimate pending in #34) | First team-member session: check the file, write the monitor size in `note` |
+| T02, T18 | Questions and the hand-off screen need a click | Equal full-width answers with keys 1–3 (review #3) |
+| T18 | Reading page scrolls at 1366×768; operator buttons on the child's screens | `docs/ux/usability-review.md` #1, #2 |
+| T17 | One real session so far, an adult on a MacBook | More readers and computers: `?short=1` (T16) and send the data file; children only after CEP approval |
+| T17 | One screen off by a line change voids the gaze measures of its whole text | Keep the measured screens when joining, or shorter texts: a decision for both pairs |
+| T17 | Voice was `no-speech` on 24 of 26 screens read aloud | A team member reads aloud with the detector's level on screen; check the 400 words per voiced minute limit |
+| T17 | A screen pressed through is recorded as a reading | A floor on reading time, app-side |
+| T17 | "Trocas de linha detectadas" sums over screens, so +1 and −1 cancel | Show screens whose count matched |
+| T10 | The data file's `note` was left empty in the first real session | Ask for the monitor size and glasses before the session starts |
 
 ## Fixed
 
