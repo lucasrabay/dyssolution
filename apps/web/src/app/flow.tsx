@@ -18,18 +18,16 @@ export type StepId =
   | 'participantEnd'
   | 'result'
 
-// 'ran' (rapid naming) is built but left out of the flow by team decision
-// (2026-11-28); add it back here to run it.
+// The product is the reading itself, followed by camera and voice (team
+// decision 2026-11-28). The task modules ('phonology', 'ran', 'lexical',
+// 'questionnaire') are built but left out; add them back here to run them.
 export const STEP_ORDER: StepId[] = [
   'setup',
   'consent',
   'environment',
   'calibration',
-  'phonology',
-  'lexical',
   'oralReading',
   'silentReading',
-  'questionnaire',
   'participantEnd',
   'result',
 ]

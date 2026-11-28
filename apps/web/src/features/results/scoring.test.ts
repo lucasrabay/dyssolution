@@ -15,11 +15,10 @@ import {
 } from './scoring.ts'
 
 describe('within-person profile', () => {
-  it('marks points of attention and relative strengths', () => {
+  it('marks points of attention across the reading measures', () => {
     const { domains, mean } = withinPerson(scoreRecord(DEMO_RECORD).features)
-    expect(domains.map((d) => d.domain)).toEqual(['decodificacao', 'fluencia', 'fonologia', 'olhar', 'relato'])
-    expect(domains.find((d) => d.domain === 'decodificacao')?.standing).toBe('attention')
-    expect(domains.find((d) => d.domain === 'fonologia')?.standing).toBe('strength')
+    expect(domains.map((d) => d.domain)).toEqual(['fluencia', 'olhar'])
+    expect(domains.every((d) => d.standing === 'attention')).toBe(true)
     expect(mean).toBeGreaterThan(0.5)
   })
 })
@@ -114,17 +113,12 @@ describe('demo records', () => {
     expect(s.flags[0].core).toBe(true)
     expect(s.score?.value).toBeGreaterThan(50)
     expect(s.notMeasured).toEqual([])
-    const wl = s.features.find((f) => f.id === 'wordLength')
-    expect(wl?.value).toBeGreaterThan(2)
-    expect(wl?.value).toBeLessThan(2.6)
-    expect(s.vision.eyeExamSuggested).toBe(true)
     expect(s.gaze?.readingMs).toBeGreaterThan(0)
   })
-  it('every demo module is labelled simulado', () => {
+  it('every demo module is labelled simulado, and the flow is the reading only', () => {
     for (const r of [DEMO_RECORD, DEMO_RECORD_LOW, DEMO_RECORD_INCONCLUSIVE]) {
       for (const m of Object.values(r.modules)) expect(m.provenance).toBe('simulado')
-      // RAN is out of the flow (team decision 2026-11-28).
-      expect(Object.keys(r.modules)).toHaveLength(7)
+      expect(Object.keys(r.modules).sort()).toEqual(['calibration', 'environment', 'oralReading', 'silentReading'])
     }
   })
   it('DEMO_RECORD_LOW ends baixo with a lower score', () => {
@@ -132,7 +126,6 @@ describe('demo records', () => {
     expect(s.level).toBe('baixo')
     expect(s.coreFlagCount).toBeLessThan(2)
     expect(s.score!.value).toBeLessThan(scoreRecord(DEMO_RECORD).score!.value)
-    expect(s.vision.eyeExamSuggested).toBe(false)
   })
   it('DEMO_RECORD_INCONCLUSIVE gives reasons, no score and no profile', () => {
     const s = scoreRecord(DEMO_RECORD_INCONCLUSIVE)
@@ -156,22 +149,22 @@ describe('demo records', () => {
 })
 
 describe('quality gates and the level rule', () => {
-  it('is inconclusive when too few core modules carry data', () => {
+  it('is inconclusive when no reading carries data', () => {
     const r = withModules(DEMO_RECORD, (c) => {
-      delete c.modules.lexical
       delete c.modules.oralReading
-      c.skipped = { lexical: 'operator', oralReading: 'permission' }
+      delete c.modules.silentReading
+      c.skipped = { oralReading: 'permission', silentReading: 'operator' }
     })
     const s = scoreRecord(r)
     expect(s.level).toBe('inconclusivo')
     expect(s.reasons).toEqual(['too-few-modules'])
     expect(s.notMeasured).toContainEqual({ module: 'oralReading', reason: 'permission' })
   })
-  it('treats modules with empty data as not measured (insufficient)', () => {
+  it('treats a reading with no texts as not measured (insufficient)', () => {
     const r = withModules(DEMO_RECORD, (c) => {
-      c.modules.lexical = { ...base, trials: [] }
+      c.modules.oralReading!.texts = []
     })
-    expect(scoreRecord(r).notMeasured).toContainEqual({ module: 'lexical', reason: 'insufficient' })
+    expect(scoreRecord(r).notMeasured).toContainEqual({ module: 'oralReading', reason: 'insufficient' })
   })
   it('in camera mode, a missing calibration is inconclusive; in voice mode it is just not measured', () => {
     const noCal = withModules(DEMO_RECORD, (c) => {
@@ -190,46 +183,23 @@ describe('quality gates and the level rule', () => {
       { module: 'silentReading', reason: 'sensor-mode' },
     ])
   })
-  it('one core flag alone stays baixo', () => {
+  it('one core flag alone stays baixo when three reading measures were made', () => {
     const r = withModules(DEMO_RECORD_LOW, (c) => {
-      // Every pseudoword accepted as a word: one decoding flag, nothing else.
-      c.modules.lexical!.trials = c.modules.lexical!.trials.map((t) => (t.isWord ? t : { ...t, answeredWord: true, correct: false }))
+      // Silent reading three times slower: one flag, nothing else.
+      c.modules.silentReading!.text.readingMs *= 3
     })
     const s = scoreRecord(r)
     expect(s.coreFlagCount).toBe(1)
     expect(s.level).toBe('baixo')
-    expect(s.profile).toBe('decodificacao')
   })
   it('widens the interval when fewer modules were measured', () => {
     const full = scoreRecord(DEMO_RECORD).score!
-    const touch = withModules(DEMO_RECORD, (c) => {
-      c.setup.sensorMode = 'toque'
-      for (const m of ['calibration', 'oralReading', 'silentReading'] as ModuleId[]) delete c.modules[m]
+    const voice = withModules(DEMO_RECORD, (c) => {
+      c.setup.sensorMode = 'voz'
+      for (const m of ['calibration', 'silentReading'] as ModuleId[]) delete c.modules[m]
     })
-    const few = scoreRecord(touch).score!
+    const few = scoreRecord(voice).score!
     expect(few.high - few.low).toBeGreaterThan(full.high - full.low)
-  })
-  it('reported difficulty without reading signs gives the compreensão oral profile', () => {
-    const r = withModules(DEMO_RECORD_LOW, (c) => {
-      c.modules.questionnaire!.teacher = [3, 3, 3, 2]
-    })
-    const s = scoreRecord(r)
-    expect(s.level).toBe('baixo')
-    expect(s.profile).toBe('compreensao-oral')
-  })
-  it('reading signs plus teacher concerns give the misto profile', () => {
-    const r = withModules(DEMO_RECORD, (c) => {
-      c.modules.questionnaire!.teacher = [3, 3, 3, 2]
-    })
-    expect(scoreRecord(r).profile).toBe('misto')
-  })
-  it('widens the interval when literacy was in another language', () => {
-    const r = withModules(DEMO_RECORD, (c) => {
-      c.modules.questionnaire!.literacyLanguage = 'outra'
-    })
-    const a = scoreRecord(DEMO_RECORD).score!
-    const b = scoreRecord(r).score!
-    expect(b.high - b.low).toBeGreaterThan(a.high - a.low)
   })
   it('stub-shaped modules (empty trials, nulls) do not throw', () => {
     const r: AssessmentRecord = {

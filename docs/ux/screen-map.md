@@ -81,3 +81,5 @@ Components for these: `ModuleIntro`, `Transition` and `ProgressSteps` (dots vari
 | result | operator | `features/results` |
 
 RAN (rapid naming by voice) is built in `features/modules/ran` but left out of the flow by team decision (2026-11-28). To bring it back, add `ran` to `STEP_ORDER` in `apps/web/src/app/flow.tsx` and to the core modules in `features/results/scoring.ts`.
+
+**Update (2026-11-28):** the flow is now the reading only: setup → environment → calibration → oral reading → silent reading → participant end → result. Phonological awareness, lexical decision, RAN and the questionnaire are built in `features/modules` but left out of `STEP_ORDER`, and the "Só toque" mode is no longer offered. The diagram above still shows the original battery.
