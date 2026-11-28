@@ -56,7 +56,7 @@ The brief's §2 and §6 are the product pair's current copy. This decision keeps
 | "Sinais de dificuldade na leitura"; dyslexia named only as one possible cause; "risco de dislexia" forbidden | "Triagem de dislexia" and "indicadores associados à dislexia", with the brief's "várias causas" subline kept | The team's choice on 2026-11-28 to name the condition. "Risco de dislexia" stays forbidden |
 | Level: baixo / elevado / inconclusivo | No level; the indicators found are listed | H3 |
 | Continuous score on a scale | No score | H3; no validated scale exists |
-| "A leitura ficou dentro do esperado nesta triagem." | "Não encontramos indicadores nesta sessão." | There are no Portuguese norms to be "within", and a clean session must not reassure |
+| "A leitura ficou dentro do esperado nesta triagem." | "Esta leitura não apresentou indicadores associados à dislexia." | There are no Portuguese norms to be "within", and a clean session must not reassure. It says what was looked for, as the headline with indicators does, and speaks of this reading only |
 
 The brief's "Não conseguimos medir bem desta vez" with a concrete reason, its footer "Ferramenta de triagem — não substitui avaliação clínica", its ban on red alarm colours and its next-step blocks all stand.
 
@@ -88,7 +88,7 @@ The product is a **screening prototype for dyslexia**. It measures how a person 
 | "Isto não é um diagnóstico. Dificuldades como essa podem ter várias causas (dislexia, visão, atenção, linguagem ou falta de oportunidade de aprender), e só um profissional pode diferenciá-las." under every result with indicators | Anything about ADHD or another condition as a finding |
 | "Vários indicadores apontaram na mesma direção." with the indicators listed | A level, score, percentage or probability for the person ("elevado", "78%") |
 | "Recomendamos uma avaliação com fonoaudiólogo ou psicólogo. Converse também com a escola." | "Problema de visão" as an explanation of gaze |
-| "Não encontramos indicadores nesta sessão. Se a leitura continuar preocupando, procure a escola ou um profissional." | "Sem risco", "leitura normal", "dentro do esperado", "fique tranquilo" |
+| "Esta leitura não apresentou indicadores associados à dislexia. Se a leitura continuar preocupando, procure a escola ou um profissional." | "Sem risco", "leitura normal", "dentro do esperado", "fique tranquilo" |
 | "Não foi possível medir esta leitura." with the likely reason | "Inconclusivo" as a result, or any result when the quality limits fail |
 | "Ferramenta de triagem em validação. Não substitui avaliação clínica." on every results page | "Validado", "comprovado", or an accuracy figure presented as the app's own |
 | A research result stated as research, with its source and its limits | Fixation counts or durations compared with other readers or laptops; anything about saccade size or speed |
