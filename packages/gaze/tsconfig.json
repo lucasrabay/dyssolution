@@ -8,5 +8,7 @@
     "module": "nodenext",
     "types": []
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Checked with the DOM by tsconfig.browser.json.
+  "exclude": ["src/browser"]
 }

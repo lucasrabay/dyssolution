@@ -3,6 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      The browser itself refuses any connection to another host (docs/privacy.md,
+      rule 6). Everything the app needs, the gaze models included, comes from
+      its own address, and no camera or gaze data may leave the machine.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data:" />
     <title>Dyssolution</title>
   </head>
   <body>
