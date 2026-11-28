@@ -41,6 +41,13 @@ const SIM_START_MARKER_MS = 300
  * readings get a longer one. No line is finished within a second.
  */
 const CONTINUED_START_GRACE_MS = 1000
+/**
+ * Enter does nothing for this long after the text appears. A continued screen
+ * follows the one before it at once, so a second press of the same Enter would
+ * end it unread and record a reading of a fraction of a second. Nobody reads
+ * three lines in under a second.
+ */
+const MIN_READING_MS = 800
 type Phase = 'preparing' | 'marker' | 'reading'
 
 /** What one reading keeps in memory until it ends. */
@@ -175,8 +182,9 @@ export function TextReading({ text, mode, voice = null, fontPx = READING_FONT_PX
   const end = () => {
     const run = runRef.current
     if (!run || endedRef.current) return
-    endedRef.current = true
     const endT = performance.now()
+    if (endT - run.startT < MIN_READING_MS) return
+    endedRef.current = true
     const cal = currentCalibration()
     const p = props.current
     const reading = readingRecord({
