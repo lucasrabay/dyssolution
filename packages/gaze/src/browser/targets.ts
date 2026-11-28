@@ -1,63 +1,44 @@
-// Where the calibration, validation and dot-check targets go. Pure: no DOM.
+// Where the calibration and validation targets go. Pure: no DOM.
 
-import type { LineBox, Point, TextLayout, WordBox } from '../types.ts'
+import type { Point } from '../types.ts'
 
-/** 9 calibration points, as fractions of the viewport, in a snake order (short moves). */
+/**
+ * 13 calibration points, as fractions of the viewport: a 3 x 3 grid near the
+ * edges and four points inside it, in an order with short moves.
+ *
+ * This is the prototype's grid, the one the real sessions (about 2 degrees of
+ * error) were run with. The MediaPipe estimator fits 12 features and an
+ * offset per axis, so it needs at least 13 different targets to be pinned
+ * down by the targets and not only by the ridge penalty.
+ */
 export const CALIBRATION_POINTS: readonly Point[] = [
-  { x: 0.08, y: 0.1 },
-  { x: 0.5, y: 0.1 },
-  { x: 0.92, y: 0.1 },
-  { x: 0.92, y: 0.5 },
+  { x: 0.06, y: 0.08 },
+  { x: 0.5, y: 0.08 },
+  { x: 0.94, y: 0.08 },
+  { x: 0.72, y: 0.29 },
+  { x: 0.28, y: 0.29 },
+  { x: 0.06, y: 0.5 },
   { x: 0.5, y: 0.5 },
-  { x: 0.08, y: 0.5 },
-  { x: 0.08, y: 0.9 },
-  { x: 0.5, y: 0.9 },
-  { x: 0.92, y: 0.9 },
+  { x: 0.94, y: 0.5 },
+  { x: 0.72, y: 0.71 },
+  { x: 0.28, y: 0.71 },
+  { x: 0.06, y: 0.92 },
+  { x: 0.5, y: 0.92 },
+  { x: 0.94, y: 0.92 },
 ]
 
-/** 5 validation points, away from the calibration points so the error is not flattered. */
+/**
+ * 5 validation points, none of them calibrated and none next to a calibrated
+ * one, so the error is not flattered. From the prototype's validation grid.
+ */
 export const VALIDATION_POINTS: readonly Point[] = [
-  { x: 0.5, y: 0.5 },
-  { x: 0.28, y: 0.3 },
-  { x: 0.72, y: 0.3 },
-  { x: 0.72, y: 0.72 },
-  { x: 0.28, y: 0.72 },
+  { x: 0.39, y: 0.5 },
+  { x: 0.17, y: 0.2 },
+  { x: 0.83, y: 0.2 },
+  { x: 0.83, y: 0.8 },
+  { x: 0.17, y: 0.8 },
 ]
 
 export function toViewport(p: Point, width: number, height: number): Point {
   return { x: p.x * width, y: p.y * height }
-}
-
-export interface DotCheckOptions {
-  width: number
-  height: number
-  lines: number
-  wordsPerLine: number
-  /** Distance between line centres, px: the reading layout's line pitch. */
-  linePitch: number
-  /** Width of the text column, px. */
-  columnWidth: number
-}
-
-/**
- * A text-like grid centred in the viewport, for the moving dot: the dot steps
- * across it word by word, so the true line is known at every moment.
- */
-export function dotCheckLayout(o: DotCheckOptions): TextLayout {
-  const left = Math.max(0, (o.width - o.columnWidth) / 2)
-  const top = Math.max(0, (o.height - o.lines * o.linePitch) / 2)
-  const slot = o.columnWidth / o.wordsPerLine
-  const wordWidth = slot * 0.7
-  const lines: LineBox[] = []
-  const words: WordBox[] = []
-  for (let l = 0; l < o.lines; l++) {
-    const lineTop = top + l * o.linePitch
-    const centerY = lineTop + o.linePitch / 2
-    for (let w = 0; w < o.wordsPerLine; w++) {
-      const wl = left + w * slot + (slot - wordWidth) / 2
-      words.push({ index: words.length, line: l, text: '', left: wl, right: wl + wordWidth, top: centerY - 12, bottom: centerY + 12 })
-    }
-    lines.push({ index: l, left: left + (slot - wordWidth) / 2, right: left + o.columnWidth - (slot - wordWidth) / 2, top: lineTop, bottom: lineTop + o.linePitch, centerY })
-  }
-  return { lines, words }
 }

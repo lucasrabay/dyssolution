@@ -18,7 +18,7 @@
 // and every result is labelled 'simulado'.
 
 import type { ScanpathOptions } from '@dyssolution/gaze/testing'
-import type { EstimatorId, GazeSample, ScreenGeometry } from '@dyssolution/gaze'
+import type { EstimatorCheck, EstimatorId, GazeSample, ReadingRecord, ScreenGeometry, SessionRecord } from '@dyssolution/gaze'
 import {
   attachStream,
   availableProviders,
@@ -34,6 +34,7 @@ import {
   type ProviderId,
 } from '@dyssolution/gaze/browser'
 import './providers.ts'
+import { assembleSessionRecord, NO_CHECK } from './record.ts'
 
 export interface GazeCalibration {
   /** The estimator that won the calibration and runs the readings. */
@@ -135,7 +136,15 @@ const starting = new Map<ProviderId, Promise<RunningEstimator>>()
 let active: ProviderId | null = null
 let calibration: GazeCalibration | null = null
 let distanceCm: number | null = null
-let luma: { probe: LumaProbe; value: number | null; at: number } | null = null
+/** Measured during onboarding; a property of the laptop, so it outlives one reader. */
+let screenWidthCm: number | null = null
+/** How the last dot check ended, pass or fail: what the session record reports. */
+let check: EstimatorCheck = NO_CHECK
+let startedAt: string | null = null
+/** The readings of the session so far, in the order they were read. */
+let readings: ReadingRecord[] = []
+let lastRecord: SessionRecord | null = null
+let luma:{ probe: LumaProbe; value: number | null; at: number } | null = null
 
 function params(): URLSearchParams {
   return new URLSearchParams(location.search)
@@ -156,7 +165,7 @@ export function simReader(): ScanpathOptions {
   if (params().get('leitor') === 'dislexia') {
     return { fixationMs: [300, 520], saccadeMs: 40, returnSweepMs: 160, regressionProb: 0.3, refixationProb: 0.75, msPerPx: 3 }
   }
-  return { fixationMs: [180, 320], saccadeMs: 30, regressionProb: 0.08 }
+  return { fixationMs: [300, 420], saccadeMs: 30, returnSweepMs: 50, regressionProb: 0.08 }
 }
 
 /** The estimator the environment check and a first calibration start with. */
@@ -271,6 +280,7 @@ function startEstimator(id: ProviderId): Promise<RunningEstimator> {
  * calibrated one if there is one, else MediaPipe. Rejects with a CameraError.
  */
 export async function startGaze(): Promise<Estimator> {
+  startedAt ??= new Date().toISOString()
   const id = active ?? primaryId()
   const est = await startEstimator(id)
   active ??= id
@@ -342,12 +352,65 @@ export function setCalibration(c: GazeCalibration | null): void {
   calibration = c
 }
 
+/** Records how a dot check ended. A failed one is kept too: the record has to be able to say so. */
+export function setCheck(c: EstimatorCheck): void {
+  check = c
+}
+
+export function currentCheck(): EstimatorCheck {
+  return check
+}
+
+/** The screen width measured during onboarding, cm; null when it was not measured. */
+export function setScreenWidthCm(cm: number | null): void {
+  screenWidthCm = cm !== null && Number.isFinite(cm) && cm > 5 ? cm : null
+}
+
+/** Adds a finished reading to the session's record. */
+export function noteReading(reading: ReadingRecord): void {
+  readings.push(reading)
+}
+
+/**
+ * The contract's record of the session: the dot check, the screen and the
+ * readings. Without an argument, every reading made since the camera was
+ * turned on, in the order they were read. Null in `screen` means a default
+ * was used.
+ */
+export function sessionRecord(of: readonly ReadingRecord[] = readings): SessionRecord {
+  return assembleSessionRecord({
+    startedAt: startedAt ?? new Date().toISOString(),
+    screen: { widthCm: screenWidthCm, distanceCm },
+    check,
+    readings: of,
+  })
+}
+
+/**
+ * The record of the session that was last released, kept so that it can still
+ * be saved once the camera is off (the result screen comes after the release).
+ * Null when no session with a dot check or a reading has been released yet.
+ * It is replaced by the next session's; check its `startedAt` against the
+ * assessment it is meant for.
+ */
+export function lastSessionRecord(): SessionRecord | null {
+  return lastRecord
+}
+
 /** Turns the camera off, stops every estimator and forgets the calibration. Call when the assessment ends. */
 export function releaseGaze(): void {
+  // Only a session that did something is worth keeping; a second release of
+  // the same session (or one at the start of the next) must not wipe it.
+  if (readings.length > 0 || check !== NO_CHECK) lastRecord = sessionRecord()
   for (const est of estimators.values()) est.stop()
   estimators.clear()
   active = null
   calibration = null
+  check = NO_CHECK
+  startedAt = null
+  readings = []
+  // The next reader sits somewhere else.
+  distanceCm = null
   luma = null
   setTruthTarget(null)
   // An estimator still loading finds the video gone and stops itself.
@@ -359,10 +422,11 @@ export function noteDistanceCm(cm: number | null): void {
 }
 
 /**
- * Geometry for degrees. The physical screen width is not exposed by browsers,
- * so it is assumed (DEFAULT_SCREEN_WIDTH_CM, a 13-14" laptop) unless the URL
- * gives `?screenCm=`; the distance is the one estimated from the face width
- * in the environment check, or `?distCm=`, or 60 cm.
+ * Geometry for degrees. The physical screen width is not exposed by browsers:
+ * it is the one measured during onboarding (setScreenWidthCm), or `?screenCm=`,
+ * or else assumed (ASSUMED_SCREEN in the gaze package, a 13-14" laptop). The
+ * distance is the one estimated from the face width in the environment check,
+ * or `?distCm=`, or the assumed one.
  */
 export function sessionGeometry(): ScreenGeometry {
   const q = params()
@@ -372,7 +436,7 @@ export function sessionGeometry(): ScreenGeometry {
   }
   return screenGeometry({
     screenWidthPx: window.screen.width,
-    screenWidthCm: num('screenCm'),
+    screenWidthCm: num('screenCm') ?? screenWidthCm,
     distanceCm: num('distCm') ?? distanceCm,
   })
 }

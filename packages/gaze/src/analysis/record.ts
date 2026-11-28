@@ -26,6 +26,24 @@ function meanLineStartFixationMs(fixations: readonly Fixation[], lineCount: numb
   return mean(first.filter((ms) => ms !== null))
 }
 
+/**
+ * The gaze part of a ReadingRecord for a reading no estimator followed: the
+ * dot check was never passed, so there was nothing to record with. The clock
+ * and the voice of that reading stand on their own.
+ */
+export function gazeNotRecorded(text: ReadingText): GazeResult {
+  return {
+    gaze: { status: 'not-measurable', reasons: ['check-failed'] },
+    gazeQuality: {
+      samplesPerSecond: 0,
+      validSamplePct: 0,
+      accuracyDeg: null,
+      lineChangesDetected: 0,
+      lineChangesExpected: Math.max(0, text.lines.length - 1),
+    },
+  }
+}
+
 export interface GazeResultInput {
   /** Whether the dot check before the readings passed (EstimatorCheck.passed). */
   checkPassed: boolean

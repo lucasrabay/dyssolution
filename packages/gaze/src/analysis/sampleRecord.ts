@@ -4,7 +4,7 @@
 // gaze, so the record has the shape and the plausible sizes of a real one.
 // The numbers say nothing about any person.
 
-import { DEFAULT_PIPELINE } from '../config.ts'
+import { ASSUMED_SCREEN, DEFAULT_PIPELINE } from '../config.ts'
 import { CONTRACT_VERSION, type ReadingRecord, type ReadingTask, type SessionRecord, type SessionRequest } from '../contract.ts'
 import type { ScreenGeometry } from '../types.ts'
 import { analyzeRecording } from './pipeline.ts'
@@ -26,8 +26,6 @@ export interface SampleRecordOptions {
   startedAt?: string
 }
 
-const DEFAULT_SCREEN_WIDTH_CM = 34
-const DISTANCE_CM = 60
 /** The text appears, and the reader takes a moment to start and to press the key at the end. */
 const START_MS = 500
 const END_MS = 400
@@ -95,9 +93,9 @@ export function sampleSessionRecord(request: SessionRequest, options: SampleReco
   const rng = mulberry32(options.seed ?? 1)
   const checkPassed = options.checkPassed ?? true
   const geometry: ScreenGeometry = {
-    screenWidthCm: request.screenWidthCm ?? DEFAULT_SCREEN_WIDTH_CM,
+    screenWidthCm: request.screenWidthCm ?? ASSUMED_SCREEN.widthCm,
     screenWidthPx: 1440,
-    distanceCm: DISTANCE_CM,
+    distanceCm: ASSUMED_SCREEN.distanceCm,
   }
   return {
     contractVersion: CONTRACT_VERSION,

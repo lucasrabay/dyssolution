@@ -8,6 +8,7 @@ import { LexicalModule, PhonologyModule, QuestionnaireModule, RanModule } from '
 import { OralReadingModule, SilentReadingModule } from '../features/reading/index.ts'
 import { OperatorResult, ParticipantEnd } from '../features/results/index.ts'
 import { ConsentPlaceholder, OperatorSetup } from '../features/setup/index.ts'
+import { pickTexts } from '../features/texts/index.ts'
 import type { Flow, StepId } from './flow.tsx'
 
 export function renderStep(step: StepId, flow: Flow): ReactElement {
@@ -34,6 +35,8 @@ export function renderStep(step: StepId, flow: Flow): ReactElement {
     case 'calibration':
       return (
         <CalibrationFlow
+          // The dot check runs on lines as wide as the ones this reader gets.
+          probe={pickTexts(setup).silent.screens[0]}
           onDone={(r) => flow.complete('calibration', r)}
           onFallback={() => {
             flow.downgrade('voz')

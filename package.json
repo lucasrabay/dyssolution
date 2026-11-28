@@ -25,6 +25,7 @@
     "build": "npm run build -w @dyssolution/web",
     "e2e": "playwright test",
     "smoke": "node apps/api/src/smoke.ts",
+    "voice": "node scripts/voice.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run smoke"
   },
   "devDependencies": {

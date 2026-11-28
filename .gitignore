@@ -16,6 +16,7 @@ apps/web/public/vendor
 research/sessions/
 dysdetect-*.zip
 dyssolution-*.zip
+dyssolution-sessao-*.json
 
 # Test output
 test-results
@@ -32,3 +33,6 @@ __pycache__
 .vscode/*
 !.vscode/extensions.json
 .idea
+
+# Raw narration takes from `npm run voice -- studio`; only the imported MP3 is committed (decision 0008).
+.narration/

@@ -57,11 +57,9 @@ The product side hands the session a request, the texts to read and how, and get
 <ReadingSession request={request} onDone={(record) => …} />
 ```
 
-<<<<<<< HEAD
-`ReadingText` and `SessionRecord` are defined in [packages/gaze/src/contract.ts](packages/gaze/src/contract.ts). Core owns everything behind that component; product owns everything around it. The component, with the environment check and the calibration before it, is in `apps/web/src/features/session/`. `?sim=1` runs the whole flow on simulated gaze, with no camera. The estimators on their own: `npm run dev`, then http://localhost:5273/?check=1.
-=======
-`SessionRequest` and `SessionRecord` are defined in [packages/gaze/src/contract.ts](packages/gaze/src/contract.ts). Core owns everything behind that component; product owns everything around it. The component does not exist yet. Until it does, product can build against `sampleSessionRecord(request)` from `@dyssolution/gaze/testing`, which returns the record a session could give. The camera and the estimators already run: `npm run dev`, then http://localhost:5273/?check=1.
->>>>>>> origin/main
+`SessionRequest` and `SessionRecord` are defined in [packages/gaze/src/contract.ts](packages/gaze/src/contract.ts). Core owns everything behind that component; product owns everything around it. The component, with the camera check and the calibration before it, is in `apps/web/src/features/session/`. A screen that needs its own chrome around each reading mounts `TextReading`, the per-text half, and gets the contract's `ReadingRecord` for each.
+
+`?sim=1` runs the whole flow on simulated gaze, with no camera. After `npm run dev`, the session on its own is at http://localhost:5273/?check=1&session=1 (it prints the record it returns), and the estimators on their own at http://localhost:5273/?check=1. `sampleSessionRecord(request)` from `@dyssolution/gaze/testing` returns a record without any of it, for tests.
 
 The web app talks to the server only through `/api`, on its own address. Nothing else leaves the browser, and video never does. See [docs/privacy.md](docs/privacy.md).
 

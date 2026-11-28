@@ -14,7 +14,7 @@ import { assignFixationLines } from './lines.ts'
 import { buildSaccades, readingMetrics, samplingStats, type ReadingMetrics, type SamplingStats } from './metrics.ts'
 import { OneEuroFilter } from './oneEuro.ts'
 import { median } from './stats.ts'
-import { assignFixationLinesBySweeps, detectReturnSweeps, typicalLineWidthPx, type ReturnSweep } from './sweeps.ts'
+import { assignFixationLinesBySweeps, detectReturnSweeps, dropExitSweep, typicalLineWidthPx, type ReturnSweep } from './sweeps.ts'
 import { degToPx } from './visualAngle.ts'
 
 export interface ProcessedSample {
@@ -125,6 +125,8 @@ export interface RecordingAnalysis {
   linesByHeight: (number | null)[]
   /** Return sweeps found in the horizontal signal; empty when there is no text. */
   sweeps: ReturnSweep[]
+  /** The eyes leaving the text at the end (see dropExitSweep): not a line change, so not in `sweeps`. */
+  exitSweep: ReturnSweep | null
   /** Line changes of a reading that goes through the lines once, in order. */
   lineChangesExpected: number
   /** Thresholds actually applied, in px, for reporting. */
@@ -152,7 +154,7 @@ export function analyzeRecording(
   const positioned = rawMedianPositions(detected, processed)
 
   const sweepMinDropPx = params.sweep.minDropFraction * (typicalLineWidthPx(lines) ?? 0)
-  const sweeps =
+  const detectedSweeps =
     lines.length > 0
       ? detectReturnSweeps(points, {
           minDropPx: sweepMinDropPx,
@@ -161,7 +163,14 @@ export function analyzeRecording(
           startGraceMs: params.sweep.startGraceMs,
         })
       : []
-  const bySweeps = lines.length > 0 ? assignFixationLinesBySweeps(positioned, sweeps, lines.length) : positioned
+  const lineChangesExpected = Math.max(0, lines.length - 1)
+  const { sweeps, exitSweep } = dropExitSweep(detectedSweeps, lineChangesExpected, points, {
+    endGraceMs: params.sweep.endGraceMs,
+    minDropPx: sweepMinDropPx,
+  })
+  // Lines are counted on every detected sweep, so what the eyes fixate after
+  // leaving the text gets no line instead of being added to the last one.
+  const bySweeps = lines.length > 0 ? assignFixationLinesBySweeps(positioned, detectedSweeps, lines.length) : positioned
   const byHeight = assignFixationLines(positioned, lines)
 
   const fixations = params.lineAssignment === 'sweeps' ? bySweeps : byHeight
@@ -180,7 +189,8 @@ export function analyzeRecording(
     linesBySweeps: bySweeps.map((f) => f.line),
     linesByHeight: byHeight.map((f) => f.line),
     sweeps,
-    lineChangesExpected: Math.max(0, lines.length - 1),
+    exitSweep,
+    lineChangesExpected,
     dispersionPx,
     regressionMinPx,
     sweepMinDropPx,

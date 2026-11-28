@@ -2,10 +2,10 @@
 // oval (in memory only), light level, framing and distance from the face box
 // the estimator reports, its effective frame rate, and a microphone level meter.
 
+import { QUALITY_LIMITS } from '@dyssolution/gaze'
 import {
   assessFraming,
   assessLight,
-  MIN_EFFECTIVE_HZ,
   type FaceBox,
   type Framing,
   type LightVerdict,
@@ -170,7 +170,9 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback, onUseCamer
   const centered = live.framing?.centered ?? false
   const distOk = live.framing?.distance === 'ok'
   const lightOk = live.light === 'ok'
-  const hzOk = live.hz !== null && live.hz >= MIN_EFFECTIVE_HZ
+  // The limit a reading is held to at the end: below it gaze gives no result,
+  // so it is better said here, before anyone reads.
+  const hzOk = live.hz !== null && live.hz >= QUALITY_LIMITS.minSamplesPerSecond
   const micOk = !needsMic || (mic === 'running' && live.micHeard)
   const ready = needsCamera ? camOk && centered && distOk && lightOk && hzOk && micOk : micOk
 
@@ -239,7 +241,10 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback, onUseCamer
     )
   }
 
-  const rows: { label: string; value: string; ok: boolean | null }[] = []
+  const meter = live.micDb === null ? 0 : Math.max(0, Math.min(1, (live.micDb + 70) / 55))
+
+  /** `meter`: a live level bar drawn inside the row (the microphone's), so it is not read as a progress bar. */
+  const rows: { label: string; value: string; ok: boolean | null; meter?: number }[] = []
   if (needsCamera) {
     rows.push({
       label: s.rowFace,
@@ -268,10 +273,9 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback, onUseCamer
       label: s.rowMic,
       value: mic !== 'running' ? s.valueMeasuring : live.micHeard ? s.valueMicOk : s.valueMicWaiting,
       ok: mic === 'running' ? live.micHeard : null,
+      meter,
     })
   }
-
-  const meter = live.micDb === null ? 0 : Math.max(0, Math.min(1, (live.micDb + 70) / 55))
 
   return (
     <Screen
@@ -310,18 +314,18 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback, onUseCamer
         <div className="sess-env-side">
           <ul className="sess-checks">
             {rows.map((r) => (
-              <li key={r.label} className="sess-check" data-ok={r.ok === null ? 'pending' : r.ok ? 'yes' : 'no'}>
+              <li key={r.label} className={`sess-check ${r.meter !== undefined ? 'sess-check--meter' : ''}`} data-ok={r.ok === null ? 'pending' : r.ok ? 'yes' : 'no'}>
                 <span className="sess-check-dot" aria-hidden="true" />
                 <span className="sess-check-label">{r.label}</span>
                 <span className="sess-check-value">{r.value}</span>
+                {r.meter !== undefined && (
+                  <div className="sess-meter sess-check-meter" role="meter" aria-label={r.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(r.meter * 100)}>
+                    <div className="sess-meter-fill" style={{ transform: `scaleX(${r.meter})` }} />
+                  </div>
+                )}
               </li>
             ))}
           </ul>
-          {needsMic && (
-            <div className="sess-meter" role="meter" aria-label={s.rowMic} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(meter * 100)}>
-              <div className="sess-meter-fill" style={{ transform: `scaleX(${meter})` }} />
-            </div>
-          )}
           <p className="sess-coach" role="status" aria-live="polite">{coach ?? ' '}</p>
         </div>
       </div>
