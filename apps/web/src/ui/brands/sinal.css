@@ -1,0 +1,54 @@
+/* Sinal: scientific-editorial. World: Brazilian concrete art and the Ulm-school
+   identity programs of Alexandre Wollner: strict grid, black grotesk, square
+   corners, one signal-yellow field. Yellow is a fill only (selection, the
+   measured value); text and focus stay black, so every pair passes AA. */
+
+[data-brand='sinal'] {
+  --brand-id: sinal;
+
+  --color-bg: #f2f2ee;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #e8e8e3;
+  --color-text: #0c0c0c;
+  --color-muted: #4a4a46;
+  --color-line: #d3d3cc;
+  --color-line-strong: #74746e;
+
+  --color-accent: #f5b800;
+  --color-accent-strong: #dda400;
+  --color-accent-contrast: #0c0c0c;
+  --color-accent-soft: #fff3cc;
+  --color-accent-ink: #0c0c0c;
+  --color-focus: #0c0c0c;
+  --color-selection: #ffe58a;
+  --color-link-underline: #f5b800;
+  --color-btn-primary-border: #0c0c0c;
+
+  --color-band: #fbe7a6;
+  --color-band-edge: #d9b23c;
+  --color-series-1: #0c0c0c;
+  --color-series-2: #8a8a83;
+
+  --color-level-low: #2f6a52;
+  --color-level-low-soft: #e3efe8;
+  --color-level-elevated: #874f00;
+  --color-level-elevated-soft: #f6ead6;
+  --color-level-inconclusive: #575753;
+  --color-level-inconclusive-soft: #eaeae6;
+
+  --color-gaze: rgb(245 184 0 / 0.3);
+  --color-voice: #0c0c0c;
+
+  --font-ui: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --weight-display: 760;
+  --tracking-display: -0.035em;
+  --tracking-label: 0.04em;
+  --case-label: uppercase;
+
+  --radius: 0px;
+  --radius-sm: 0px;
+  --radius-lg: 0px;
+  --border-w: 2px;
+  --shadow: none;
+  --shadow-raised: none;
+}

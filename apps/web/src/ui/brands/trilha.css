@@ -1,0 +1,48 @@
+/* Trilha: clinical-trust. World: São Paulo Metrô line diagrams and SUS care
+   pathways; the assessment and the next step drawn as one route with
+   stations. Deep cobalt ink, a teal second line, rounder shapes. */
+
+[data-brand='trilha'] {
+  --brand-id: trilha;
+
+  --color-bg: #f4f6fa;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #ebeff6;
+  --color-text: #0d1a30;
+  --color-muted: #4a5672;
+  --color-line: #d9dfea;
+  --color-line-strong: #7a869e;
+
+  --color-accent: #1846a3;
+  --color-accent-strong: #10347d;
+  --color-accent-contrast: #ffffff;
+  --color-accent-soft: #e5ecfa;
+  --color-accent-ink: #1846a3;
+  --color-focus: #1846a3;
+  --color-selection: #d3def7;
+
+  --color-band: #dce6f8;
+  --color-band-edge: #a5bbe6;
+  --color-series-1: #1846a3;
+  --color-series-2: #0d7a70;
+
+  --color-level-low: #276b53;
+  --color-level-low-soft: #e2f1ea;
+  --color-level-elevated: #92560d;
+  --color-level-elevated-soft: #f8eddd;
+  --color-level-inconclusive: #59647a;
+  --color-level-inconclusive-soft: #eceff4;
+
+  --color-gaze: rgb(24 70 163 / 0.14);
+  --color-voice: #0d7a70;
+
+  --font-ui: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --weight-display: 700;
+  --tracking-display: -0.028em;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --radius-lg: 22px;
+  --shadow: 0 1px 2px rgb(13 26 48 / 0.05), 0 8px 24px -10px rgb(13 26 48 / 0.14);
+  --shadow-raised: 0 2px 6px rgb(13 26 48 / 0.06), 0 20px 44px -18px rgb(13 26 48 / 0.24);
+}
