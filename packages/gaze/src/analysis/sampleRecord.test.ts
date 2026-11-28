@@ -66,6 +66,11 @@ describe('sampleSessionRecord', () => {
       if (reading.mode === 'aloud') expect(reading.voice).toEqual({ status: 'not-measurable', reasons: ['no-microphone'] })
     }
 
+    const silent = sampleSessionRecord(REQUEST, { speech: false })
+    for (const reading of silent.readings) {
+      if (reading.mode === 'aloud') expect(reading.voice).toEqual({ status: 'not-measurable', reasons: ['no-speech'] })
+    }
+
     const failedCheck = sampleSessionRecord(REQUEST, { checkPassed: false })
     expect(failedCheck.check.passed).toBe(false)
     expect(failedCheck.readings.every((r) => r.gaze.status === 'not-measurable')).toBe(true)
