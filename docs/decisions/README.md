@@ -33,3 +33,4 @@ What gets easier, what gets harder, and what would make us revisit it.
 | [0003](0003-what-came-from-dysdetect.md) | What was copied from the prototype |
 | [0004](0004-session-contract-v1.md) | Version 1 of the session contract, and audio |
 | [0006](0006-three-age-bands.md) | Three age bands, each with its own texts and its own yardstick (proposed) |
+| [0007](0007-dyslexia-screening-prototype.md) | Present the product as a dyslexia screening prototype, settling the claims conflict (proposed) |
