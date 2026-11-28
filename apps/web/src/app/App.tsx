@@ -8,6 +8,9 @@ import { useClaims } from '../i18n/claims.ts'
 import { LangProvider } from '../i18n/index.tsx'
 import { ObserverWindow } from '../features/reading/index.ts'
 import { DEMO_RECORD, PrivacyBadge } from '../features/results/index.ts'
+import { releaseGaze } from '../features/session/index.ts'
+import { useAgeSkin } from '../ui/age.ts'
+import { useBrandSwitcher } from '../ui/brands/index.tsx'
 import { FlowProvider, SURFACE, useFlow } from './flow.tsx'
 import { renderStep } from './steps.tsx'
 
@@ -25,6 +28,12 @@ function Assessment() {
   const flow = useFlow()
   const claims = useClaims()
   const step = flow.state.step
+  useAgeSkin(flow.state.record?.setup)
+
+  // The camera is only needed until the participant finishes.
+  useEffect(() => {
+    if (step === 'participantEnd' || step === 'result' || step === 'setup') releaseGaze()
+  }, [step])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -48,6 +57,7 @@ function Assessment() {
 
 export function App() {
   const hash = useHash()
+  useBrandSwitcher()
   return (
     <LangProvider>
       {hash.startsWith('#/observer') ? (
