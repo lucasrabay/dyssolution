@@ -296,10 +296,10 @@ export function Disclosure({ summary, children, defaultOpen = false }: { summary
  * and muted, so the reader's screen shows only what the reader needs and
  * nothing pulls the eyes (docs/ux/usability-review.md, item 2).
  */
-export function OperatorTools({ children }: { children: ReactNode }) {
+export function OperatorTools({ children, defaultOpen = false }: { children: ReactNode; defaultOpen?: boolean }) {
   const s = useS()
   return (
-    <details className="op-tools">
+    <details className="op-tools" open={defaultOpen}>
       <summary className="op-tools-summary">
         <Icon name="person" size={16} /> {s.operatorTools}
       </summary>

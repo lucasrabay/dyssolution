@@ -17,7 +17,7 @@ import { reasonText } from './parts.ts'
 import { reportContent } from './pdfContent.ts'
 import { publishReport } from './reportStore.ts'
 import { scoreRecord, voiceOnlyPossible } from './scoring.ts'
-import { buildSessionFile, canSave, deviceInfo, downloadSessionFile, sessionFileName, shouldAutoSave } from './sessionFile.ts'
+import { buildSessionFile, calibrationFailuresOf, canSave, deviceInfo, downloadSessionFile, sessionFileName, shouldAutoSave } from './sessionFile.ts'
 import { useResultStrings } from './strings.ts'
 import { buildPayload, summaryText } from './summary.ts'
 import './results.css'
@@ -97,7 +97,7 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
   const offerFile = canSave(window.location.search, import.meta.env.DEV)
   const saveFile = useCallback(() => {
     const name = sessionFileName(given)
-    downloadSessionFile(buildSessionFile(given, lastSessionRecord(), deviceInfo(), new Date()), name)
+    downloadSessionFile(buildSessionFile(given, lastSessionRecord(), deviceInfo(), new Date(), calibrationFailuresOf(given)), name)
     setSavedFile(name)
     return name
   }, [given])

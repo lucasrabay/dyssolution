@@ -157,6 +157,15 @@ export function simForced(): boolean {
 }
 
 /**
+ * `?sim=1&calibracao=falha`: the simulated gaze does not follow the dots, so
+ * both calibration rounds fail. For seeing and testing the failure screen and
+ * the file it saves (test log T17) without a camera.
+ */
+export function simCalibrationFails(): boolean {
+  return simForced() && params().get('calibracao') === 'falha'
+}
+
+/**
  * The simulated reader behind `?sim=1` (demo and tests only, labelled
  * 'simulado'). `&leitor=dislexia` plays a slow, effortful reader: longer
  * fixations that grow with word length, refixations and more regressions, as

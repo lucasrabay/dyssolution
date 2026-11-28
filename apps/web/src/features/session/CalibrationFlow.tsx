@@ -52,10 +52,11 @@ import {
   startGaze,
   type Estimator,
   type ScreenWidthSource,
+  simCalibrationFails,
 } from './engine.ts'
 import { DOT_CHECK_PROBE, measureTextInPlace } from './layout.ts'
 import { useSessionStrings } from './strings.ts'
-import type { CalibrationFlowProps } from './types.ts'
+import type { CalibrationFlowProps, CalibrationFailure } from './types.ts'
 import './session.css'
 
 type SessionStrings = ReturnType<typeof useSessionStrings>
@@ -129,8 +130,12 @@ export function CalibrationFlow(props: CalibrationFlowProps) {
   return <RealCalibration {...props} />
 }
 
-function RealCalibration({ probe, onDone, onFallback }: CalibrationFlowProps) {
+function RealCalibration({ probe, onDone, onFallback, onFailed }: CalibrationFlowProps) {
   const s = useSessionStrings()
+  // Every failed round, kept for the session file (onFailed) when both fail.
+  const failures = useRef<CalibrationFailure[]>([])
+  const failedRef = useRef(onFailed)
+  failedRef.current = onFailed
   const probeRef = useRef(probe)
   probeRef.current = probe
   const [phase, setPhase] = useState<Phase>({ kind: 'intro', hz: null })
@@ -182,12 +187,31 @@ function RealCalibration({ probe, onDone, onFallback }: CalibrationFlowProps) {
           correctLinePct: outcome.correctLinePct,
           passed: outcome.passed,
         })
+        if (!outcome.passed) {
+          failures.current.push({
+            attempt,
+            reason: outcome.reason,
+            estimator: outcome.estimator,
+            compared: outcome.compared,
+            accuracyDeg: outcome.accuracyDeg,
+            precisionDeg: outcome.precisionDeg,
+            accuracyXDeg: outcome.accuracyXDeg,
+            accuracyYDeg: outcome.accuracyYDeg,
+            correctLinePct: outcome.correctLinePct,
+            effectiveHz: outcome.effectiveHz,
+            pointsUsed: outcome.pointsUsed,
+            screenWidthCm: outcome.geometry.screenWidthCm,
+            distanceCm: outcome.geometry.distanceCm,
+          })
+        }
         if (!outcome.passed && attempt < 2) {
           setPhase({ kind: 'running', stage: 'calibrate', dot: null, popping: false, note: s.calRetrying })
-          await sleep(1500, signal)
+          // Long enough to read: it is the only thing on the screen.
+          await sleep(3000, signal)
           return run(attempt + 1)
         }
         setPhase({ kind: 'result', outcome })
+        if (!outcome.passed) failedRef.current?.(failures.current.slice())
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return
         setPhase({ kind: 'error' })
@@ -271,15 +295,25 @@ function RealCalibration({ probe, onDone, onFallback }: CalibrationFlowProps) {
   const deg = (v: number | null) => (v === null ? s.calNotRun : `${v.toFixed(1).replace('.', ',')}°`)
   const failText =
     o.reason === 'fit' ? s.calFailedFit
-    : o.reason === 'accuracy' ? fill(s.calFailedAccuracy, { limit: MAX_ACCURACY_DEG })
-    : o.reason === 'lines' ? fill(s.calFailedLines, { min: DEFAULT_VERDICT.minCorrectLinePct })
+    : o.reason === 'accuracy' ? fill(s.calFailedAccuracy, { value: o.accuracyDeg === null ? '?' : o.accuracyDeg.toFixed(1).replace('.', ','), limit: MAX_ACCURACY_DEG })
+    : o.reason === 'lines' ? fill(s.calFailedLines, { value: o.correctLinePct === null ? '?' : Math.round(o.correctLinePct), min: DEFAULT_VERDICT.minCorrectLinePct })
     : null
+  const tip = o.reason === 'fit' ? s.calTipFit : o.reason === 'accuracy' ? s.calTipAccuracy : o.reason === 'lines' ? s.calTipLines : null
   return (
     <div className="sess-cal-stage sess-cal-stage--result">
       <div className="sess-cal-card sess-cal-card--wide">
         {/* The reader sees a plain verdict; the degrees are for the adult (docs/ux/usability-review.md, item 12). */}
         <h1 className="sess-cal-title">{o.passed ? s.calReadyTitle : s.calRetryTitle}</h1>
-        <p className={`sess-cal-verdict ${o.passed ? 'is-ok' : 'is-bad'}`} role="status">{o.passed ? s.calPassed : failText}</p>
+        {o.passed ? (
+          <p className="sess-cal-verdict is-ok" role="status">{s.calPassed}</p>
+        ) : (
+          <>
+            {/* Not the reader's fault, one thing to change, and the reason for the adult, unfolded (test log T17). */}
+            <p className="sess-cal-lead" role="status">{s.calNotYourFault}</p>
+            {tip && <p className="sess-cal-tip">{tip}</p>}
+            {failText && <p className="sess-cal-verdict is-bad">{fill(s.calForAdult, { reason: failText })}</p>}
+          </>
+        )}
         <div className="sess-cal-actions">
           {o.passed ? (
             <Button onClick={() => accept(o)} autoFocus>{s.calContinue}</Button>
@@ -290,7 +324,7 @@ function RealCalibration({ probe, onDone, onFallback }: CalibrationFlowProps) {
             </>
           )}
         </div>
-        <OperatorTools>
+        <OperatorTools defaultOpen={!o.passed}>
         <p className="sess-cal-lead">{s.calResultLead}</p>
         <dl className="sess-metrics">
           <div><dt>{s.calAccuracy}</dt><dd className="sess-metric-big">{deg(o.accuracyDeg)}</dd></div>
@@ -364,7 +398,7 @@ async function calibrate(estimators: readonly Estimator[], probe: ReadingText, s
   const center = { x: width / 2, y: height / 2 }
   const pop = prefersReducedMotion() ? 120 : 260
   // Where the eyes should be now. Only the simulated estimator reads it.
-  const target = (dot: Point | null) => setTruthTarget(dot)
+  const target = (dot: Point | null) => setTruthTarget(simCalibrationFails() ? null : dot)
   setCalibration(null)
 
   const fail = (reason: Outcome['reason'], best: Trial | null): Outcome => ({

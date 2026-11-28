@@ -6,7 +6,7 @@ import { usesCamera, usesMic } from '../features/assessment/sensors.ts'
 import { CalibrationFlow, EnvironmentCheck } from '../features/session/index.ts'
 import { LexicalModule, PhonologyModule, QuestionnaireModule, RanModule } from '../features/modules/index.ts'
 import { OralReadingModule, SilentReadingModule } from '../features/reading/index.ts'
-import { OperatorResult, ParticipantEnd } from '../features/results/index.ts'
+import { OperatorResult, ParticipantEnd, saveCalibrationFailure } from '../features/results/index.ts'
 import { ConsentPlaceholder, OperatorSetup } from '../features/setup/index.ts'
 import { pickTexts } from '../features/texts/index.ts'
 import type { Flow, StepId } from './flow.tsx'
@@ -42,6 +42,7 @@ export function renderStep(step: StepId, flow: Flow): ReactElement {
             flow.downgrade('voz')
             flow.skip('calibration', 'quality')
           }}
+          onFailed={(rounds) => saveCalibrationFailure(record, rounds)}
         />
       )
     case 'phonology':

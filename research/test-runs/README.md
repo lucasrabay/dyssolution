@@ -45,6 +45,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 
 | [T16](#t16--sober-clinical-ui-changes) | 11-28 | automated | Review items 2–13 implemented, flow re-walked | Pass; awaiting team test |
 | [T17](#t17--team-member-session-calibration-failed-twice) | 11-28 | manual, team member | Real session on the sober-UI branch | Calibration failed twice; cause not recorded |
+| [T18](#t18--calibration-failure-screen-and-file) | 11-28 | automated | Forced calibration failure (`?sim=1&calibracao=falha`) | Pass: plain-words screen, file saved |
 ---
 
 ### T01 · Result screen and PDF report (demo records)
@@ -232,13 +233,24 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 
   → open
 
+### T18 · Calibration failure screen and file
+- **Date / build:** 2026-11-28 · branch `product/sober-clinical-ui`
+- **Kind:** automated (headless Chrome, `?sim=1&calibracao=falha&save=1`: the simulated gaze ignores the dots)
+- **Outcome:**
+  - **Rounds:** both failed on accuracy (10.7° and 11.0°, limit 4°).
+  - **Between rounds:** "A câmera precisa de mais uma rodada…" now stays 3 s.
+  - **Failure screen:** "Não é culpa sua…", one tip for the reason, and "Para quem aplica: erro de 11,0°…". The details are open.
+  - **File:** `dyssolution-sessao-…-calibracao.json` was saved with both rounds' measures and no samples.
+  - **Checks:** no page errors.
+- **Problems:** none. A real failure under `npm run dev` now leaves this file in Downloads, which answers T17's question next time.
+
 ---
 
 ## Open problems
 
 | From | Problem | Next step |
 |---|---|---|
-| T17 | A failed calibration leaves no record and reads as the reader's fault | Save the session file on failure too; say why in plain words, with one tip per reason |
+| T17 | Why the team member's calibration failed is unknown | Next failure leaves `…-calibracao.json` (T18): read it |
 | T05 | A reader at 70–80% of the reference speed shows no indicator | Research pair: review the 0.7 cutoff against Brazilian norms |
 | T06 | The simulated dyslexic profile gives too-long fixations (813 ms) | Tune the profile: more, shorter fixations |
 | T05, T06 | Eye–voice span can't be judged with a looped fake microphone | Test with a team member reading aloud |
