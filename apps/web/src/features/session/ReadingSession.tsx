@@ -16,7 +16,7 @@ import type { TextGazeRecord, TextGazeQuality } from '../assessment/types.ts'
 import { GazeWatchdog, lineTimesMs, OnlineSweepCounter, setTruthTarget, type WatchdogReason } from '@dyssolution/gaze/browser'
 import { mulberry32, planReadingScanpath, plannedPositionAt, sampleScanpath, type PlannedFixation } from '@dyssolution/gaze/testing'
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { activeEstimator, contractEstimator, currentCalibration, gazeReady, sessionGeometry, simForced } from './engine.ts'
+import { activeEstimator, contractEstimator, currentCalibration, gazeReady, sessionGeometry, simForced, simReader } from './engine.ts'
 import { measureLayout } from './layout.ts'
 import { useSessionStrings } from './strings.ts'
 import { ReadingDone } from './ReadingDone.tsx'
@@ -69,6 +69,7 @@ function buildRecord(
 export function ReadingSession({ text, fontPx = 32, onLayout, onLiveGaze, onDone, onUnmeasurable }: ReadingSessionProps) {
   const s = useSessionStrings()
   const blockRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const layoutRef = useRef<TextLayout | null>(null)
   const startRef = useRef(performance.now())
   const samplesRef = useRef<GazeSample[]>([])
@@ -114,7 +115,9 @@ export function ReadingSession({ text, fontPx = 32, onLayout, onLiveGaze, onDone
     // `?sim=1`: the simulated estimator follows a planned reader over the real text.
     let simRaf = 0
     if (simForced()) {
-      const plan = planReadingScanpath(layout, mulberry32(7), { fixationMs: [180, 320], saccadeMs: 30, regressionProb: 0.08 })
+      const plan = planReadingScanpath(layout, mulberry32(7), simReader())
+      // For test drivers: when the simulated reader reaches the end of the screen.
+      stageRef.current?.setAttribute('data-sim-end', String(startRef.current + (plan.fixations.at(-1)?.tEnd ?? 0)))
       const drive = () => {
         const p = plannedPositionAt(plan.fixations, performance.now() - startRef.current)
         if (p) setTruthTarget({ x: origin.left + p.x, y: origin.top + p.y })
@@ -154,8 +157,9 @@ export function ReadingSession({ text, fontPx = 32, onLayout, onLiveGaze, onDone
   useEffect(() => {
     const layout = layoutRef.current
     if (!layout || realRef.current) return
-    const plan = planReadingScanpath(layout, mulberry32(7), { fixationMs: [180, 320], saccadeMs: 30, regressionProb: 0.08 })
+    const plan = planReadingScanpath(layout, mulberry32(7), simReader())
     simPlanRef.current = plan.fixations
+    stageRef.current?.setAttribute('data-sim-end', String(startRef.current + (plan.fixations.at(-1)?.tEnd ?? 0)))
     let raf = 0
     const tick = () => {
       const t = performance.now() - startRef.current
@@ -197,7 +201,7 @@ export function ReadingSession({ text, fontPx = 32, onLayout, onLiveGaze, onDone
   }
 
   return (
-    <div className="reading-stage">
+    <div ref={stageRef} className="reading-stage">
       <div ref={blockRef} className="reading-text" style={{ fontSize: fontPx }}>
         {text.lines.map((line, i) => (
           <p key={i} className="reading-line" data-line={i}>

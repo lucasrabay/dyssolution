@@ -96,6 +96,16 @@ export interface ScanpathOptions {
    * short words, and a hop between two of them is too small to be a regression.
    */
   regressionMinPx?: number
+  /**
+   * Chance of a second fixation on the same word, a little to its right (a
+   * refixation: common in slow, effortful decoding). Default 0.
+   */
+  refixationProb?: number
+  /**
+   * Extra fixation time per pixel of word width: the word-length effect of
+   * effortful letter-by-letter decoding. Default 0.
+   */
+  msPerPx?: number
 }
 
 /**
@@ -108,9 +118,9 @@ export function planReadingScanpath(layout: TextLayout, rng: () => number, o: Sc
   let returnSweeps = 0
   let t = o.t0 ?? 0
 
-  const fixate = (word: WordBox, lineCenterY: number) => {
-    const duration = o.fixationMs[0] + rng() * (o.fixationMs[1] - o.fixationMs[0])
-    fixations.push({ tStart: t, tEnd: t + duration, x: (word.left + word.right) / 2, y: lineCenterY, line: word.line, word: word.index })
+  const fixate = (word: WordBox, lineCenterY: number, at = 0.5) => {
+    const duration = o.fixationMs[0] + rng() * (o.fixationMs[1] - o.fixationMs[0]) + (o.msPerPx ?? 0) * (word.right - word.left)
+    fixations.push({ tStart: t, tEnd: t + duration, x: word.left + at * (word.right - word.left), y: lineCenterY, line: word.line, word: word.index })
     t += duration
   }
 
@@ -122,7 +132,12 @@ export function planReadingScanpath(layout: TextLayout, rng: () => number, o: Sc
     }
     for (let i = 0; i < words.length; i++) {
       if (i > 0) t += o.saccadeMs
-      fixate(words[i], line.centerY)
+      const refix = o.refixationProb !== undefined && o.refixationProb > 0 && rng() < o.refixationProb
+      fixate(words[i], line.centerY, refix ? 0.3 : 0.5)
+      if (refix) {
+        t += o.saccadeMs
+        fixate(words[i], line.centerY, 0.75)
+      }
       // Never on the first or last word, so return sweeps stay unambiguous.
       if (i >= 1 && i < words.length - 1 && rng() < o.regressionProb) {
         const from = (words[i].left + words[i].right) / 2

@@ -17,6 +17,7 @@
 // screen shows (setTruthTarget). The whole flow then runs on simulated gaze,
 // and every result is labelled 'simulado'.
 
+import type { ScanpathOptions } from '@dyssolution/gaze/testing'
 import type { EstimatorId, GazeSample, ScreenGeometry } from '@dyssolution/gaze'
 import {
   attachStream,
@@ -143,6 +144,19 @@ function params(): URLSearchParams {
 /** `?sim=1`: every gaze step runs on simulated gaze, labelled 'simulado'. */
 export function simForced(): boolean {
   return params().get('sim') === '1'
+}
+
+/**
+ * The simulated reader behind `?sim=1` (demo and tests only, labelled
+ * 'simulado'). `&leitor=dislexia` plays a slow, effortful reader: longer
+ * fixations that grow with word length, refixations and more regressions, as
+ * described for dyslexic readers in the literature. It is a made-up reader, not anyone's data.
+ */
+export function simReader(): ScanpathOptions {
+  if (params().get('leitor') === 'dislexia') {
+    return { fixationMs: [300, 520], saccadeMs: 40, returnSweepMs: 160, regressionProb: 0.3, refixationProb: 0.75, msPerPx: 3 }
+  }
+  return { fixationMs: [180, 320], saccadeMs: 30, regressionProb: 0.08 }
 }
 
 /** The estimator the environment check and a first calibration start with. */
