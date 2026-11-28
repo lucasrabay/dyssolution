@@ -38,6 +38,8 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T08](#t08--team-members-first-impressions) | 11-28 | manual, team member | First impressions while building | 5 changes made |
 | [T09](#t09--human-narration-recorded-and-played-in-the-flow) | 11-28 | manual + automated | Team member records the 3 instructions | Pass: all 3 recorded, played in the flow |
 | [T10](#t10--session-data-file-lucas) | 11-28 | automated | Session data file saved at the result | Pass; no real session end to end yet |
+| [T11](#t11--simulated-reader-after-the-merge-with-main) | 11-28 | simulated reader | Typical vs dyslexic reader on the new reading screen | Pass: 5.3 s vs 19.4 s on screen 1 |
+| [T12](#t12--screen-width-estimate-vitor-pr-34) | 11-28 | automated | Screen width estimated, not assumed | e2e fail: record carries the estimate |
 
 ---
 
@@ -161,6 +163,19 @@ Every test of the app goes here: automated runs, simulated readers, and people t
   → open
 - **From now on:** every real session under `npm run dev` leaves a `dyssolution-sessao-….json`. Put it in `research/sessions/` (outside git), and add a line here.
 
+### T11 · Simulated reader after the merge with main
+- **Date / build:** 2026-11-28 · PR #30 merged with main (reading screen from contract v1, `TextReading.tsx`)
+- **Kind:** simulated reader, headless Chrome, fake camera
+- **What we did:** pressed Enter to the first reading screen, timed it until `data-reader-done`, for `?sim=1` and `?sim=1&leitor=dislexia`
+- **Outcome:** typical reader 5.3 s, dyslexic reader 19.4 s on the same screen (about 158 vs 43 words/min). No page errors. `npm run check` 540 tests, CI green.
+- **Problems:** none new. The T06 driver now waits for `data-reader-done`.
+
+### T12 · Screen width estimate (Vitor, PR #34)
+- **Date / build:** 2026-11-28 · PR #34
+- **Kind:** automated (CI: unit tests and e2e)
+- **Outcome:** unit tests pass (543; the estimate is within 8% on 10 laptop screens and 12% on monitors, against 43–50% off for the fixed 30 cm). **e2e fails:** `e2e/session.spec.ts:47` expects `screen.widthCm` null and gets the estimate.
+- **Problems:** the record's `screen.widthCm` means "measured, or null where a default was used" (`contract.ts`). An estimate there hides that it was guessed. → changes requested on #34: use the estimate for the degrees, keep the record null (or a contract change with both pairs).
+
 ---
 
 ## Open problems
@@ -174,7 +189,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | T04 | Camera-only measures one silent text, not three | Read the oral texts silently in that mode |
 | T02 | Questions and the hand-off screen need a click | Number the answers (keys 1–3)? |
 | — | No test with a real reader yet | Team members first; children only after CEP approval |
-| T10 | Session file not yet tried on a real session; screen size assumed | First team-member session: check the file, write the monitor size in `note` |
+| T10, T12 | Session file not yet tried on a real session; screen size assumed (estimate pending in #34) | First team-member session: check the file, write the monitor size in `note` |
 
 ## Fixed
 
