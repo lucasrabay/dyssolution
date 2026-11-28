@@ -23,7 +23,7 @@ Separately, the pipeline refuses **37% of the readings even on the clean lab dat
 
 - **Total reading time is the anchor, and gaze is shown beside it.** Keep showing total reading time next to every gaze measure, as `CLAUDE.md` already says. This data neither confirms nor rules out that gaze adds to reading time. What it supports saying: gaze plus time separated the groups better here (AUC 0.92–0.95 against 0.90), and the gain is not yet confirmed. What it does not support: that gaze is proven to separate the groups better than the clock, or that it does so at any webcam quality. `docs/claims.md` is not changed by this finding.
 - **What gaze gives that the clock cannot,** whatever the answer on separation. This point is not from ETDD70. A clock cannot tell a silent reading from a text pressed through: in the first real session (T17 in `research/test-runs/README.md`) nine screens went by in under 2 seconds, and only the gaze record shows it. And gaze says where the time went, line by line. The measures behind that survive webcam quality, as the next point says.
-- **Worth showing next to total reading time, as descriptions of one reading:** time per line and fixation count, both among the readings that were measurable (61–63% here). Time per line survives every condition tested (Spearman ρ ≥ 0.99 with the clean value on each of the 7 lines; the table behind this figure is not in this finding yet, see Evidence). Fixation count survives 30 per second and 0.4° noise (ρ 0.99), but at 2° its value inflates (median 316 against 172), even though the children keep their order (ρ 0.93). **Mean fixation duration** survives 0.4° (ρ 0.99) but not 2°: at 2° it measures the noise, with a median of 142 ms against 457 ms. **Mean first fixation of a line: drop it.** It does not survive 30 per second even without noise.
+- **Worth showing next to total reading time, as descriptions of one reading:** time per line and fixation count, both among the readings that were measurable (61–63% here). Time per line survives every condition tested (Spearman ρ ≥ 0.99 with the clean value on each of the 7 lines; table under "How the measures move"). Fixation count survives 30 per second and 0.4° noise (ρ 0.99), but at 2° its value inflates (median 316 against 172), even though the children keep their order (ρ 0.93). **Mean fixation duration** survives 0.4° (ρ 0.99) but not 2°: at 2° it measures the noise, with a median of 142 ms against 457 ms. **Mean first fixation of a line: drop it.** It does not survive 30 per second even without noise.
 - **The estimator matters more than the frame rate.** At 0.4° of sample-to-sample noise the gaze models still come out above time alone (AUC 0.92 against 0.90, not confirmed). At 2° (WebGazer-like) the fixation measures stop meaning fixations and model B falls to AUC 0.89, at or below time alone. This favours the steadier estimator when both pass the dot check. Below 20 samples per second the readings are refused anyway; with that limit relaxed, 15 per second gives AUC 0.91.
 - **A reading the line counter refuses has no gaze result,** and that is a third of the readings on this 7-line text. This is the largest loss in the whole experiment, larger than any webcam degradation (see below).
 - **Model B is not a clean "gaze only" model.** It contains the time on each line, and those times add up to most of the total reading time. That is why B and C come out the same. What gaze adds beyond the clock is therefore the difference C − A, which this data cannot tell from zero or from a gain of about 0.1. A small gaze set with no time in it (share of time per line, fixations per second, regressions per line), chosen in advance, would be the sharper test. It would be exploratory, because the labels have now been seen.
@@ -118,7 +118,20 @@ Median, and Spearman ρ across children with the clean value. Seeds are averaged
 | 30/s, 2°, drift 4° | 317, ρ 0.93 | 142, ρ 0.95 | 124, ρ 0.16 | 24, ρ 0.77 |
 | 15/s, 0.4° (rate limit relaxed) | 167, ρ 0.98 | 413, ρ 0.99 | 352, ρ 0.10 | 10, ρ 0.89 |
 
-**Time on each line: table still to add.** The ρ ≥ 0.99 for time per line quoted above has no table in this finding. `ablation_quality.py` now prints one ("Time on each line: ρ with the clean value", one ρ per line and the number of children measured in both conditions); it has been tried on made-up rows only. Paste its output here from the real rows. Until then, read the time-per-line claim as reported, not shown. Total reading time needs no such check: it is the same number in every condition, because the clock is not degraded.
+**Time on each line.** Spearman ρ across children with the clean value, for each of the 7 lines, computed the same way as the table above (output of `ablation_quality.py`, "Time on each line: ρ with the clean value"). The second column counts the children measured in both conditions. The ρ says nothing about the readings that were refused.
+
+| Condition | Children measured in both | Line 1 | Line 2 | Line 3 | Line 4 | Line 5 | Line 6 | Line 7 | Lowest ρ |
+|---|---|---|---|---|---|---|---|---|---|
+| 30/s | 43 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| 30/s, 0.4° | 44 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| 30/s, 2° | 44 | 0.99 | 1.00 | 1.00 | 1.00 | 0.99 | 0.99 | 0.99 | 0.99 |
+| 30/s, 0.4°, drift 2° | 43 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| 30/s, 0.4°, drift 4° | 43 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| 30/s, 2°, drift 2° | 44 | 0.99 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.99 | 0.99 |
+| 30/s, 2°, drift 4° | 44 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| 15/s, 0.4° (rate limit relaxed) | 44 | 0.99 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.99 |
+
+Time per line holds because it needs only the line assignment and the clock, not the fixation detection that noise breaks. When the line count matches, the assignment agrees with `aoi_line` whatever the degradation (table above). Total reading time needs no such check: it is the same number in every condition, because the clock is not degraded.
 
 **Does "measurable" select on reading time?** Pooled over groups, the median total reading time is 86 s (IQR 67–132) for measurable readings and 89 s (67–134) for refused ones on clean data. At 30 per second it is 85 s against 93 s. There is no large selection on speed overall. Model A is still compared with C on exactly the same children.
 
@@ -130,20 +143,22 @@ The analysis, fixed in advance in `research/notebooks/ablation_eval.py`:
 - **Fitting:** L2 logistic regression with C = 1, not tuned. Scaling is fitted on each training fold.
 - **Validation:** 5-fold stratified cross-validation by child, repeated 10 times.
 - **Uncertainty:** a percentile bootstrap over children that refits the whole cross-validation in each resample (1,000 resamples), and a permutation test with 200 shuffles. Its smallest possible p is 1/201 = 0.005.
-- **Not-measurable readings:** not filled in. A is run on all 70 children and on exactly the measurable ones.
-- **Noisy conditions:** the median AUC over 20 seeds, with the range in square brackets. Intervals in round brackets, and the C − A interval, are for seed 0 only, whose own AUC is not shown. In those rows the spread across seeds (for example 0.85 to 0.93 for C at 2°) is about as large as half the C − A interval, so read the two together.
+- **Not-measurable readings:** not filled in. A is run on all 70 children and on exactly the measurable ones. No measured reading was dropped for a missing per-line value, in any condition or seed.
+- **Noisy conditions:** the median AUC over 20 seeds, with the range in square brackets. Intervals in round brackets, and the C − A interval, are for seed 0 only. The "C − A, seed 0" column gives that seed's own difference, so each interval can be read around its own point. In the one-seed rows (clean, 30/s) it is simply C − A. In the noisy rows the spread across seeds (for example 0.85 to 0.93 for C at 2°) is about as large as half the C − A interval, so read the two together.
 
-| Condition | A, all 70: AUC (95% CI) | Children measurable | A, same children | B | C | C − A, same children (95% CI) |
-|---|---|---|---|---|---|---|
-| clean, 250/s | 0.92 (0.82–0.97) | 44 | 0.90 (0.77–0.98) | 0.95 (0.83–0.99) | 0.95 (0.83–0.99) | −0.02 to +0.12 |
-| 30/s | 0.92 (0.83–0.96) | 43 | 0.90 (0.74–0.98) | 0.94 (0.81–0.99) | 0.94 (0.81–0.99) | −0.03 to +0.16 |
-| 30/s, 0.4° | 0.92 (0.81–0.97) | 43 | 0.90 (0.73–0.98) | 0.92 [0.91–0.96] (0.75–0.98) | 0.92 [0.91–0.96] (0.75–0.98) | −0.05 to +0.11 |
-| 30/s, 2° | 0.92 (0.82–0.97) | 43 | 0.90 (0.75–0.98) | 0.89 [0.85–0.93] (0.73–0.98) | 0.89 [0.85–0.93] (0.73–0.98) | −0.09 to +0.07 |
-| 30/s, 0.4°, drift 2° | 0.92 (0.82–0.97) | 43 | 0.90 (0.75–0.98) | 0.92 [0.90–0.96] (0.77–0.98) | 0.92 [0.90–0.96] (0.77–0.98) | −0.06 to +0.11 |
-| 30/s, 0.4°, drift 4° | 0.92 (0.82–0.96) | 43 | 0.90 (0.76–0.98) | 0.92 [0.90–0.95] (0.76–0.99) | 0.92 [0.90–0.95] (0.76–0.99) | −0.08 to +0.14 |
-| 30/s, 2°, drift 2° | 0.92 (0.82–0.97) | 44 | 0.90 (0.75–0.98) | 0.89 [0.87–0.92] (0.72–0.98) | 0.89 [0.87–0.92] (0.72–0.98) | −0.10 to +0.05 |
-| 30/s, 2°, drift 4° | 0.92 (0.81–0.97) | 43 | 0.90 (0.75–0.98) | 0.90 [0.88–0.92] (0.74–0.97) | 0.90 [0.88–0.92] (0.74–0.97) | −0.09 to +0.09 |
-| 15/s, 0.4°, rate limit relaxed | 0.92 (0.82–0.97) | 44 | 0.90 (0.76–0.98) | 0.91 [0.90–0.92] (0.76–0.97) | 0.91 [0.89–0.93] (0.76–0.97) | −0.08 to +0.07 |
+| Condition | A, all 70: AUC (95% CI) | Children measurable | A, same children | B | C | C − A, seed 0 | C − A, same children (95% CI) |
+|---|---|---|---|---|---|---|---|
+| clean, 250/s | 0.92 (0.82–0.97) | 44 | 0.90 (0.77–0.98) | 0.95 (0.83–0.99) | 0.95 (0.83–0.99) | +0.05 | −0.02 to +0.12 |
+| 30/s | 0.92 (0.83–0.96) | 43 | 0.90 (0.74–0.98) | 0.94 (0.81–0.99) | 0.94 (0.81–0.99) | +0.04 | −0.03 to +0.16 |
+| 30/s, 0.4° | 0.92 (0.81–0.97) | 43 | 0.90 (0.73–0.98) | 0.92 [0.91–0.96] (0.75–0.98) | 0.92 [0.91–0.96] (0.75–0.98) | +0.03 | −0.05 to +0.11 |
+| 30/s, 2° | 0.92 (0.82–0.97) | 43 | 0.90 (0.75–0.98) | 0.89 [0.85–0.93] (0.73–0.98) | 0.89 [0.85–0.93] (0.73–0.98) | −0.01 | −0.09 to +0.07 |
+| 30/s, 0.4°, drift 2° | 0.92 (0.82–0.97) | 43 | 0.90 (0.75–0.98) | 0.92 [0.90–0.96] (0.77–0.98) | 0.92 [0.90–0.96] (0.77–0.98) | +0.03 | −0.06 to +0.11 |
+| 30/s, 0.4°, drift 4° | 0.92 (0.82–0.96) | 43 | 0.90 (0.76–0.98) | 0.92 [0.90–0.95] (0.76–0.99) | 0.92 [0.90–0.95] (0.76–0.99) | +0.01 | −0.08 to +0.14 |
+| 30/s, 2°, drift 2° | 0.92 (0.82–0.97) | 44 | 0.90 (0.75–0.98) | 0.89 [0.87–0.92] (0.72–0.98) | 0.89 [0.87–0.92] (0.72–0.98) | −0.01 | −0.10 to +0.05 |
+| 30/s, 2°, drift 4° | 0.92 (0.81–0.97) | 43 | 0.90 (0.75–0.98) | 0.90 [0.88–0.92] (0.74–0.97) | 0.90 [0.88–0.92] (0.74–0.97) | +0.01 | −0.09 to +0.09 |
+| 15/s, 0.4°, rate limit relaxed | 0.92 (0.82–0.97) | 44 | 0.90 (0.76–0.98) | 0.91 [0.90–0.92] (0.76–0.97) | 0.91 [0.89–0.93] (0.76–0.97) | +0.00 | −0.08 to +0.07 |
+
+How "C − A, seed 0" was obtained: the earlier `--real` output was not kept, and the frozen script prints only the median and range over seeds. A read-only helper imported `ablation_eval.py` unchanged and called its own `load`, `condition_rows` and `cross_validated` on seed 0. A seed's AUC uses fixed folds and none of the bootstrap's random draws, so this is the value the `--real` run computed. The same helper reproduces every median in the table above to two decimals.
 
 Accuracy at 0.5 follows the same pattern. A on all 70 gives 0.83 (0.73–0.91), against 0.50 for the larger group. On the measurable children, A gives 0.79–0.80 and C gives 0.77–0.89, against 0.55–0.56 for the larger group. Every model in every condition beats shuffled labels (permutation p = 0.005, the smallest possible).
 
@@ -194,7 +209,7 @@ Two runs, each on shuffled labels permuted across children before anything is fi
 - **Run before the split review.** The real-label run came before the split was reviewed. The review, done afterwards, found nothing to change in the analysis, so the numbers stand as planned in advance. It ran the code on made-up children and did not reproduce the real-data numbers. From here on the evaluation script is frozen: any change to it would be made knowing the results.
 - **Too small to settle the question it asks.** The comparison of gaze plus time with time alone rests on 43–44 children. In a simulation with made-up children of this size and this starting point (time alone near AUC 0.89), run during the review, the C − A interval came out above zero in about 8% of datasets when gaze truly added 0.04, about a third when it added 0.07, and about 70% when it added 0.09. The made-up features are not correlated like the real ones, so these are orders of magnitude. In the same simulation, when gaze added nothing, C came out about 0.025 below A on average: eleven extra features cost a little with 35 children to train on, so zero is not the neutral point and the comparison leans slightly against gaze.
 - **The label may contain the clock.** A dyslexia diagnosis usually rests partly on timed reading tests, so part of how well reading time separates these groups may be built into the label. How the children were diagnosed is not known to us (`etdd70-dataset.md`).
-- **The authors' request.** The dataset's authors ask to be contacted before research use (a request, not a condition of the CC BY 4.0 licence; `etdd70-dataset.md`). Whether they were written to before this run is not recorded here. To add: the date, or write to them now.
+- **The authors' request.** The dataset's authors ask to be contacted before research use (a request, not a condition of the CC BY 4.0 licence; `etdd70-dataset.md`). They were not written to before this run. Pedro wrote to them on 2026-11-28, after the analysis had been run, as our own notes said should have been done first.
 - **Same text, same children, no external test.** All results are cross-validated within the 70 children on one text. No held-out cohort was used.
 - **Czech, read aloud, lab tracker, one text.** The degradation imitates rate, white noise and slow drift. It does not imitate head movement, lighting, motion blur, frame-time jitter, an estimator's own smoothing, or noise that is correlated from sample to sample, as real webcam noise is.
 - **7 lines.** Our layout has 3 to 5. With fewer lines there are fewer chances to miscount, so the refusal rate here is probably an overestimate for our texts. That has not been measured.
