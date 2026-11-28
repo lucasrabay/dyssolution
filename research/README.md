@@ -5,6 +5,7 @@ Owned by the core pair.
 | Folder | What goes in it |
 |---|---|
 | `findings/` | One file per answered research question, named after its ID: `A1-signal-at-webcam-quality.md`. Copy `TEMPLATE.md`. |
+| `test-runs/` | The test log: every run of the app (automated, simulated readers, people trying it), what came out and what to fix. `README.md` is the log. |
 | `answers-2026-11-28.md` | The team's literature answers to A1–G5, in Portuguese. Source for the files in `findings/`; not a finding itself. |
 | `sources/` | Seven literature dossiers (279 cited sources, each opened and tagged). Start with `sources/README.md`: the key studies, what they change, and corrections to `evidence.md`. |
 | `notebooks/` | Python analysis of exported sessions. |

@@ -1,0 +1,154 @@
+# Test log
+
+Every test of the app goes here: automated runs, simulated readers, and people trying it. Each entry says what was tried, what came out, what went wrong and what we did about it. Open problems are collected at the end. This file is how we decide what to improve next.
+
+## Rules
+
+- **Simulated runs** (`?sim=1`, the demo records) may keep screenshots, the PDF and the driver script in a folder named after the entry (`T06-…/`). Nobody appears in them.
+- **Real people:**
+  - log only the setup, the derived numbers the PDF shows and what went wrong;
+  - never a name, a face, a screenshot of the camera, a recording or raw gaze (docs/privacy.md);
+  - no child takes part without CEP approval: team members only until then.
+- **Add the entry the same day,** with the commit or PR that was running. When an issue is fixed, move it from Open to Fixed with the PR.
+
+## Entry template
+
+```markdown
+### T00 · Title
+- **Date / build:** 2026-11-28 · main abc1234 (or PR #00)
+- **Kind:** automated (headless Chrome) | simulated reader | manual, team member | manual, outside tester
+- **Setup:** context, age band, school year, sensor mode, device, browser, light
+- **What we did:** the steps
+- **Outcome:** what the screen and the PDF said; key numbers
+- **Problems:** what went wrong or felt wrong (→ issue or PR)
+- **Files:** folder, if any
+```
+
+## Index
+
+| # | Date | Kind | What | Outcome |
+|---|---|---|---|---|
+| [T01](#t01--result-screen-and-pdf-report-demo-records) | 11-28 | automated | Result screen + PDF, three demo outcomes | Pass; 4 layout issues fixed before merge |
+| [T02](#t02--enter-only-walk-through-the-whole-flow) | 11-28 | automated | Whole flow with Enter only | Pass; 2 screens still need a click |
+| [T03](#t03--which-voice-speaks-the-instructions) | 11-28 | automated | Voice Chrome picks on a Mac | Fail: novelty voice "Eddy" → fixed |
+| [T04](#t04--camera-only-mode-vitor) | 11-28 | automated | Camera-only mode, noisy-room button | Pass |
+| [T05](#t05--simulated-slow-reader-65-wcpm) | 11-28 | simulated reader | Mildly slow reader, 3º ano (meant) | No indicators at 81% of reference |
+| [T06](#t06--simulated-dyslexic-reader-44-wcpm) | 11-28 | simulated reader | Dyslexic reader, 3º ano | Both indicators found |
+| [T07](#t07--narration-studio) | 11-28 | automated | Record → save → import one line | Pass |
+| [T08](#t08--team-members-first-impressions) | 11-28 | manual, team member | First impressions while building | 5 changes made |
+
+---
+
+### T01 · Result screen and PDF report (demo records)
+- **Date / build:** 2026-11-28 · PR #24
+- **Kind:** automated (headless Chrome, desktop 1280×900 and mobile 390×844)
+- **Setup:** Shift+D demo record, then Shift+E / Shift+L / Shift+I for the three outcomes
+- **What we did:** opened each outcome, clicked "Baixar relatório (PDF)", read every PDF page
+- **Outcome:** all three screens render, the PDF downloads, no console errors, no request left the device. The PDF is 1–2 A4 pages.
+- **Problems (all fixed in #24):**
+  - the footer claim appeared twice;
+  - "Nova avaliação" repeated "Refazer" when the reading could not be measured;
+  - tables split across pages lost their header;
+  - a stray paragraph pushed one report onto a nearly empty second page.
+
+  Also: the first PDF in the dev server took more than 30 s, because Vite loads pdf-lib on first use. The production build doesn't do this.
+- **Files:** `T01-pdf-report-walk/`
+
+### T02 · Enter-only walk through the whole flow
+- **Date / build:** 2026-11-28 · PR #27
+- **Kind:** automated (headless Chrome, `?sim=1`, fake camera and microphone)
+- **Setup:** defaults (school, 8–9, no school year, camera + voice)
+- **What we did:** pressed only Enter from setup to result; clicked only where there is no main button
+- **Outcome:** 36 steps. Each Enter moved exactly one screen, and a held key never skipped one. No page errors.
+- **Problems:** the comprehension questions and "Parabéns, você terminou!" (the operator hand-off) still need a click. → open
+
+### T03 · Which voice speaks the instructions
+- **Date / build:** 2026-11-28 · main before #28
+- **Kind:** automated (Chrome on macOS, the voice list)
+- **Outcome:** the first Brazilian Portuguese voice Chrome lists on a Mac is "Eddy (Portuguese (Brazil))", an Apple novelty voice. The app used it, and a team member found it "creepy".
+- **Problems:** fixed in #28 (`pickVoice`: no novelty voices, natural ones first, Luciana here). Luciana still sounds synthetic: the team member did not like it either. → human narration, #31 (decision 0008)
+
+### T04 · Camera-only mode (Vitor)
+- **Date / build:** 2026-11-28 · PR #26 (reported by the author)
+- **Kind:** automated (headless Chrome, `?sim=1` and Chrome's fake camera)
+- **Outcome:**
+  - camera-only went setup → camera check → calibration → silent reading → question → end → result, and the result showed "Só câmera" with oral reading "não avaliada";
+  - the noisy-room button switched the check to camera only;
+  - no page errors.
+
+  The merged code passed `npm run check` (488 tests).
+- **Problems:** after a failed calibration the fallback still offers "Continuar só com voz", which turns on the microphone the reader wanted off. Camera-only reads only one silent text. → open
+
+### T05 · Simulated slow reader (65 WCPM)
+- **Date / build:** 2026-11-28 · PR #30 (first profile)
+- **Kind:** simulated reader (`?sim=1&leitor=dislexia`, first version), headless Chrome
+- **Setup:**
+  - context: school, 8–9, camera + voice;
+  - school year: meant to be 3º ano, but the driver missed the 3º button, so it ran with none;
+  - fake microphone: slow, hesitant speech (macOS Luciana at 95 words/min with pauses);
+  - the driver pressed Enter when the simulated gaze reached the end of each screen.
+- **Outcome:** "Não encontramos indicadores nesta sessão."
+  - Oral: 65 words correct/min against a reference of ~80 (flag below 56).
+  - Silent: 64 words/min against ~88 (flag below 62).
+  - Quality: all "Bom"; 8 of 8 line changes detected.
+- **Problems:**
+  - **The cutoff:** a reader at 81% of the reference shows no indicator; the flag fires only below 70%. → research pair to review.
+  - **Silent reading just missed:** at 64 against a cutoff of 62, it was not flagged.
+  - **Negative eye–voice span** (−0.6 words): an artefact, because the fake microphone loops a recording that doesn't follow the text.
+- **Files:** `T05-sim-slow-reader/`
+
+### T06 · Simulated dyslexic reader (44 WCPM)
+- **Date / build:** 2026-11-28 · PR #30
+- **Kind:** simulated reader (`?sim=1&leitor=dislexia`), headless Chrome
+- **Setup:**
+  - as T05, with 3º ano selected;
+  - the reader adds a word-length effect (3 ms per pixel of word), refixations (75%) and regressions (30%).
+- **What we did:** 12 reading screens (warm-up, 3 oral texts, silent text) and 4 questions, then the result and the PDF. About 6 minutes.
+- **Outcome:** "Esta leitura apresentou indicadores associados à dislexia." "Vários indicadores apontaram na mesma direção."
+  - Oral: 44 words correct/min (reference 80).
+  - Silent: 45 words/min (reference 88); total silent time 60.4 s.
+  - The PDF lists who to look for, what to do meanwhile, and method and limits.
+  - No page errors.
+- **Problems:**
+  - **Mean fixation 813 ms:** too long for a real child. The simulated refixations merge into single fixations at webcam resolution, so the profile needs tuning.
+  - **Negative eye–voice span:** the same artefact as T05.
+- **Files:** `T06-sim-dyslexic-reader/` (`driver.mjs` reruns it: start `npm run dev`, then `node driver.mjs <folder with voice.wav>`)
+
+### T07 · Narration studio
+- **Date / build:** 2026-11-28 · PR #31
+- **Kind:** automated (headless Chrome, fake microphone)
+- **What we did:** opened `npm run voice -- studio`, recorded 3 s of the first line, stopped, saved
+- **Outcome:** the take was imported as an MP3, the badge turned "gravado", and `recorded.ts` listed it. No page errors. The test take was then deleted.
+- **Files:** `T07-narration-studio/`
+
+### T08 · Team member's first impressions
+- **Date / build:** 2026-11-28 · main during PRs #14–#28
+- **Kind:** manual, team member (operator view)
+- **What they said, and what changed:**
+  - **The task games were off-topic:** the picture game and the symbol naming felt like "a buzzfeed test" → removed; the flow is eye tracking and reading only (#19).
+  - **The result screen was too technical** → clean screen plus the PDF report (#24).
+  - **The "Terminei" button was bad**: it pulls the eyes and the mouse off the text → Enter (#27).
+  - **The voice was creepy** → natural voice (#28), then human narration (#31).
+  - **The product name** → Dyssolution.
+
+---
+
+## Open problems
+
+| From | Problem | Next step |
+|---|---|---|
+| T05 | A reader at 70–80% of the reference speed shows no indicator | Research pair: review the 0.7 cutoff against Brazilian norms |
+| T06 | The simulated dyslexic profile gives too-long fixations (813 ms) | Tune the profile: more, shorter fixations |
+| T05, T06 | Eye–voice span can't be judged with a looped fake microphone | Test with a team member reading aloud |
+| T04 | After a failed calibration, camera-only still offers "só com voz" | Offer redo, or end without gaze |
+| T04 | Camera-only measures one silent text, not three | Read the oral texts silently in that mode |
+| T02 | Questions and the hand-off screen need a click | Number the answers (keys 1–3)? |
+| — | No test with a real reader yet | Team members first; children only after CEP approval |
+
+## Fixed
+
+| From | Problem | Fixed in |
+|---|---|---|
+| T01 | Duplicate footer, repeated button, table headers, near-empty page | #24 |
+| T03 | Novelty voice "Eddy" spoke the instructions | #28 |
+| T08 | Task games, technical result screen, Terminei button | #19, #24, #27 |
