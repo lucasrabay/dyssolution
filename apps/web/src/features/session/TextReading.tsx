@@ -19,7 +19,7 @@ import { DEFAULT_PIPELINE, typicalLineWidthPx, type GazeSample, type Point, type
 import { OnlineSweepCounter, setTruthTarget } from '@dyssolution/gaze/browser'
 import { mulberry32, planReadingScanpath, plannedPositionAt } from '@dyssolution/gaze/testing'
 import { useEffect, useRef, useState } from 'react'
-import { activeEstimator, currentCalibration, currentCheck, gazeReady, noteReading, sessionGeometry, simForced } from './engine.ts'
+import { activeEstimator, currentCalibration, currentCheck, gazeReady, noteReading, sessionGeometry, simForced, simReader } from './engine.ts'
 import { measureLayout, READING_FONT_PX, whenFontsReady } from './layout.ts'
 import { ReadingDone } from './ReadingDone.tsx'
 import { readingRecord } from './record.ts'
@@ -34,9 +34,6 @@ import './session.css'
 const START_MARKER_MS = 1200
 /** The simulated eye lands 110 ms after the dot appears, so it can be shorter. */
 const SIM_START_MARKER_MS = 300
-/** The simulated reader of `?sim=1`: slow enough to be followed at a headless browser's frame rate. */
-const SIM_READER = { fixationMs: [300, 420] as [number, number], saccadeMs: 30, returnSweepMs: 50, regressionProb: 0.08 }
-
 type Phase = 'preparing' | 'marker' | 'reading'
 
 /** What one reading keeps in memory until it ends. */
@@ -107,7 +104,7 @@ export function TextReading({ text, mode, voice = null, fontPx = READING_FONT_PX
       // `?sim=1`: the simulated estimator follows a planned reader over the real text.
       let simFrame = 0
       if (simForced()) {
-        const plan = planReadingScanpath(layout, mulberry32(7), SIM_READER)
+        const plan = planReadingScanpath(layout, mulberry32(7), simReader())
         const last = plan.fixations[plan.fixations.length - 1]
         const drive = () => {
           const t = performance.now() - startT
