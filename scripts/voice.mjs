@@ -1,6 +1,7 @@
 // Recorded narration for the spoken instructions (decision 0008).
 //
 //   npm run voice                      what to record, and what is already recorded
+//   npm run voice -- studio            a recording page on http://127.0.0.1:5299
 //   npm run voice -- <file> <cue-id>   import a recording (any format ffmpeg reads) as PT-BR
 //   npm run voice -- <file> <cue-id> en
 //
@@ -8,16 +9,20 @@
 // apps/web/public/audio/<lang>/<cue-id>.mp3, then rewrites the list the app
 // reads (apps/web/src/lib/audio/recorded.ts). Needs ffmpeg on the PATH.
 // Only narration by a team member who agreed to it (decision 0008); never a
-// participant's voice.
+// participant's voice. The studio listens on 127.0.0.1 only; raw takes go to
+// .narration/ (ignored by git) and only the imported MP3 is meant to be committed.
 
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const audioDir = join(root, 'apps/web/public/audio')
 const listFile = join(root, 'apps/web/src/lib/audio/recorded.ts')
+const takesDir = join(root, '.narration')
+const PORT = 5299
 
 /** The cues the assessment speaks today, read from the source so the list never drifts. */
 function cues() {
@@ -50,33 +55,261 @@ function writeList() {
   return ids
 }
 
-const [file, id, lang = 'pt'] = process.argv.slice(2)
-if (!file) {
+/** Trim, even out and save one recording as the cue's MP3. Throws when ffmpeg fails. */
+function importTake(file, id, lang) {
+  const out = join(audioDir, lang, `${id}.mp3`)
+  mkdirSync(dirname(out), { recursive: true })
+  const trim = 'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15'
+  const filters = [trim, 'areverse', trim, 'areverse', 'highpass=f=80', 'loudnorm=I=-18:TP=-2:LRA=11', 'afade=t=in:d=0.05'].join(',')
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-af', filters, '-ac', '1', '-ar', '44100', '-b:a', '96k', out], { stdio: 'inherit' })
+  writeList()
+  return out
+}
+
+function hasFfmpeg() {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+}
+
+const [first, id, lang = 'pt'] = process.argv.slice(2)
+
+if (!first) {
   const have = new Set(recorded())
   console.log('Read each line slowly, in a soft, warm voice, as if to a child sitting beside you.\n')
-  for (const c of cues()) {
-    console.log(`${have.has(`pt/${c.id}`) ? '[gravado]' : '[falta]  '} ${c.id}\n          "${c.pt}"\n`)
+  for (const c of cues()) console.log(`${have.has(`pt/${c.id}`) ? '[gravado]' : '[falta]  '} ${c.id}\n          "${c.pt}"\n`)
+  console.log('Record in the browser: npm run voice -- studio')
+  console.log('Or import a file:      npm run voice -- <recording> <cue-id>')
+} else if (first === 'studio') {
+  studio()
+} else {
+  if (!cues().some((c) => c.id === id)) {
+    console.error(`Unknown cue "${id}". Run \`npm run voice\` for the list.`)
+    process.exit(1)
   }
-  console.log('Import with: npm run voice -- <recording> <cue-id>')
-  process.exit(0)
+  if (lang !== 'pt' && lang !== 'en') {
+    console.error('Language must be pt or en.')
+    process.exit(1)
+  }
+  try {
+    const out = importTake(first, id, lang)
+    console.log(`Saved ${out.slice(root.length + 1)}. Recorded: ${recorded().join(', ')}`)
+  } catch {
+    console.error('ffmpeg failed or is not installed (brew install ffmpeg).')
+    process.exit(1)
+  }
 }
-if (!cues().some((c) => c.id === id)) {
-  console.error(`Unknown cue "${id}". Run \`npm run voice\` for the list.`)
-  process.exit(1)
+
+function studio() {
+  if (!hasFfmpeg()) {
+    console.error('The studio needs ffmpeg: brew install ffmpeg')
+    process.exit(1)
+  }
+  const server = createServer((req, res) => {
+    const url = new URL(req.url ?? '/', `http://127.0.0.1:${PORT}`)
+    if (req.method === 'GET' && url.pathname === '/') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+      res.end(PAGE)
+      return
+    }
+    if (req.method === 'GET' && url.pathname === '/cues') {
+      const have = new Set(recorded())
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+      res.end(JSON.stringify(cues().map((c) => ({ ...c, recorded: have.has(`pt/${c.id}`) }))))
+      return
+    }
+    const audio = url.pathname.match(/^\/audio\/(pt|en)\/([a-z.]+)\.mp3$/)
+    if (req.method === 'GET' && audio) {
+      const file = join(audioDir, audio[1], `${audio[2]}.mp3`)
+      if (!existsSync(file)) return void res.writeHead(404).end()
+      res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' })
+      res.end(readFileSync(file))
+      return
+    }
+    if (req.method === 'POST' && url.pathname === '/save') {
+      const cue = url.searchParams.get('id') ?? ''
+      if (!cues().some((c) => c.id === cue)) return void res.writeHead(400).end('unknown cue')
+      const chunks = []
+      req.on('data', (c) => chunks.push(c))
+      req.on('end', () => {
+        try {
+          mkdirSync(takesDir, { recursive: true })
+          const take = join(takesDir, `${cue}-${Date.now()}.webm`)
+          writeFileSync(take, Buffer.concat(chunks))
+          importTake(take, cue, 'pt')
+          console.log(`Saved ${cue}`)
+          res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true }))
+        } catch (e) {
+          console.error(e)
+          res.writeHead(500).end('import failed')
+        }
+      })
+      return
+    }
+    res.writeHead(404).end()
+  })
+  server.listen(PORT, '127.0.0.1', () => {
+    console.log(`Narration studio: http://127.0.0.1:${PORT}  (Ctrl+C to stop)`)
+  })
 }
-if (lang !== 'pt' && lang !== 'en') {
-  console.error('Language must be pt or en.')
-  process.exit(1)
+
+const PAGE = `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estúdio de narração · Dyssolution</title>
+<style>
+  :root { --ink: #0f2530; --muted: #4b5e68; --line: #dce3e7; --accent: #0b5866; --soft: #e3f0f2; --bg: #f6f8f9; --rec: #b4232a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  .lead { margin: 0 0 8px; color: var(--muted); }
+  .tips { margin: 0 0 28px; padding: 14px 18px; background: #fff; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); }
+  .tips li { margin: 2px 0; }
+  .meter { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 0 0 28px; }
+  .meter i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 60ms linear; }
+  .cue { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 22px; margin: 0 0 18px; }
+  .cue.is-active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--soft); }
+  .cue header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 10px; }
+  .id { font: 600 0.8rem ui-monospace, monospace; color: var(--muted); }
+  .badge { font-size: 0.8rem; font-weight: 600; padding: 2px 10px; border-radius: 99px; background: var(--line); color: var(--muted); }
+  .badge.ok { background: #e4f1ec; color: #2e6b5b; }
+  .line { margin: 0 0 18px; font-size: 1.6rem; line-height: 1.4; font-weight: 500; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.rec { background: var(--rec); border-color: var(--rec); color: #fff; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  audio { height: 40px; }
+  .status { color: var(--muted); font-size: 0.9rem; }
+  .err { color: var(--rec); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Estúdio de narração</h1>
+  <p class="lead">Grave cada frase. Ouça, regrave se quiser e salve. O arquivo vai direto para o app.</p>
+  <ul class="tips">
+    <li>Fale devagar, com voz calma e acolhedora, como para uma criança sentada ao seu lado.</li>
+    <li>Lugar silencioso, microfone a um palmo da boca. Espere um segundo antes de falar.</li>
+    <li>Atalho: <b>Espaço</b> grava e para a frase em destaque.</li>
+  </ul>
+  <div class="meter" aria-hidden="true"><i id="level"></i></div>
+  <p id="micError" class="err" hidden></p>
+  <div id="cues"></div>
+</main>
+<script>
+const $cues = document.getElementById('cues')
+const $level = document.getElementById('level')
+let stream = null, recorder = null, chunks = [], recordingId = null, active = null
+const takes = {}
+
+async function mic() {
+  if (stream) return stream
+  stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: false } })
+  const ctx = new AudioContext()
+  const an = ctx.createAnalyser()
+  an.fftSize = 1024
+  ctx.createMediaStreamSource(stream).connect(an)
+  const buf = new Float32Array(an.fftSize)
+  const tick = () => {
+    an.getFloatTimeDomainData(buf)
+    let s = 0
+    for (const x of buf) s += x * x
+    const db = 10 * Math.log10(s / buf.length + 1e-12)
+    $level.style.width = Math.max(0, Math.min(100, ((db + 60) / 50) * 100)) + '%'
+    requestAnimationFrame(tick)
+  }
+  tick()
+  return stream
 }
-const out = join(audioDir, lang, `${id}.mp3`)
-mkdirSync(dirname(out), { recursive: true })
-const trim = 'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15'
-const filters = [trim, 'areverse', trim, 'areverse', 'highpass=f=80', 'loudnorm=I=-18:TP=-2:LRA=11', 'afade=t=in:d=0.05'].join(',')
-try {
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-af', filters, '-ac', '1', '-ar', '44100', '-b:a', '96k', out], { stdio: 'inherit' })
-} catch {
-  console.error('ffmpeg failed or is not installed (brew install ffmpeg).')
-  process.exit(1)
+
+async function load() {
+  const list = await (await fetch('/cues')).json()
+  $cues.innerHTML = ''
+  list.forEach((c, i) => {
+    const el = document.createElement('section')
+    el.className = 'cue'
+    el.dataset.id = c.id
+    el.innerHTML = \`
+      <header><span class="id">\${i + 1}. \${c.id}</span><span class="badge \${c.recorded ? 'ok' : ''}">\${c.recorded ? 'gravado' : 'falta gravar'}</span></header>
+      <p class="line">\${c.pt}</p>
+      <div class="row">
+        <button class="rec" data-act="rec">● Gravar</button>
+        <audio controls hidden data-role="take"></audio>
+        <button class="primary" data-act="save" disabled>Salvar no app</button>
+        <span class="status" data-role="status"></span>
+      </div>
+      <div class="row" style="margin-top:10px" \${c.recorded ? '' : 'hidden'} data-role="saved">
+        <span class="status">No app agora:</span>
+        <audio controls src="/audio/pt/\${c.id}.mp3?t=\${Date.now()}"></audio>
+      </div>\`
+    el.addEventListener('click', (e) => {
+      setActive(c.id)
+      const act = e.target.closest('button')?.dataset.act
+      if (act === 'rec') toggle(c.id)
+      if (act === 'save') save(c.id)
+    })
+    $cues.append(el)
+  })
+  if (!active && list.length) setActive((list.find((c) => !c.recorded) ?? list[0]).id)
 }
-const ids = writeList()
-console.log(`Saved ${out.slice(root.length + 1)}. Recorded: ${ids.join(', ')}`)
+
+function card(id) { return $cues.querySelector(\`[data-id="\${id}"]\`) }
+function setActive(id) {
+  active = id
+  for (const el of $cues.children) el.classList.toggle('is-active', el.dataset.id === id)
+}
+
+async function toggle(id) {
+  if (recordingId === id) return recorder.stop()
+  if (recordingId) return
+  try { await mic() } catch { const e = document.getElementById('micError'); e.textContent = 'Não foi possível usar o microfone. Permita o acesso no navegador e recarregue.'; e.hidden = false; return }
+  const el = card(id)
+  chunks = []
+  recorder = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '' })
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data)
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
+    takes[id] = blob
+    const a = el.querySelector('[data-role="take"]')
+    a.src = URL.createObjectURL(blob)
+    a.hidden = false
+    el.querySelector('[data-act="rec"]').textContent = '● Regravar'
+    el.querySelector('[data-act="save"]').disabled = false
+    el.querySelector('[data-role="status"]').textContent = 'Ouça antes de salvar.'
+    recordingId = null
+  }
+  recorder.start()
+  recordingId = id
+  el.querySelector('[data-act="rec"]').textContent = '■ Parar'
+  el.querySelector('[data-role="status"]').textContent = 'Gravando…'
+}
+
+async function save(id) {
+  const el = card(id)
+  const status = el.querySelector('[data-role="status"]')
+  status.textContent = 'Salvando…'
+  const r = await fetch('/save?id=' + encodeURIComponent(id), { method: 'POST', body: takes[id] })
+  if (!r.ok) { status.textContent = 'Não deu certo. Tente de novo.'; return }
+  delete takes[id]
+  const next = [...$cues.children].map((c) => c.dataset.id)
+  const i = next.indexOf(id)
+  active = next[i + 1] ?? id
+  await load()
+  card(id).querySelector('[data-role="status"]').textContent = 'Salvo ✓'
+  setActive(active)
+}
+
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && active && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); toggle(active) }
+})
+load()
+</script>
+</body>
+</html>`

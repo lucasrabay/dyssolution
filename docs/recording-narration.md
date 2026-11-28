@@ -21,11 +21,26 @@ Run `npm run voice` to get the current list. Today it is:
 
 ## How to add it
 
+The easy way is the studio:
+
+```sh
+npm run voice -- studio        # open http://127.0.0.1:5299
+```
+
+The page shows each line in large text.
+- **Record:** click **Gravar** (or press Space), read, then click **Parar**.
+- **Check:** listen back, and **Regravar** if needed.
+- **Save:** **Salvar no app** trims and evens the take and puts it in the app.
+
+The badge turns **gravado**, and the next line is highlighted.
+
+Raw takes stay in `.narration/` (ignored by git); only the MP3 under `apps/web/public/audio/pt/` is committed.
+
+Or import a file you recorded elsewhere:
+
 ```sh
 npm run voice -- ~/Downloads/oral-intro.m4a reading.oral.intro
-npm run voice -- ~/Downloads/next.m4a reading.oral.next
-npm run voice -- ~/Downloads/silent-intro.m4a reading.silent.intro
-npm run voice          # shows all three as [gravado]
+npm run voice          # shows which lines are [gravado]
 ```
 
 Needs `ffmpeg` (`brew install ffmpeg`). Commit the MP3 files and `apps/web/src/lib/audio/recorded.ts` together. In the pull request, the narrator writes that they agree to their voice being in the app.
