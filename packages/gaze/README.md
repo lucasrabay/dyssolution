@@ -31,7 +31,7 @@ Every estimator implements `GazeProvider` and is driven by one `FrameClock`, whi
 - **WebGazer** (GPL-3.0-or-later) is in its own workspace, `packages/gaze-webgazer`, and registers itself when imported. See `docs/decisions/0002-two-estimators-and-the-licence.md`.
 - **The synthetic provider** is offered by `availableProviders()` only with `?test=1`. It follows whatever `setTruthTarget()` says is on screen, because Chrome's fake camera shows no face. The web app's `?sim=1` mode also creates it directly, on a blank in-page picture instead of a camera.
 
-Beside the estimators, the entry has small pure helpers the session screens use: `online.ts` (live return-sweep counter, rate meter, a watchdog for a session that stopped measuring), `quality.ts` (framing and distance from the face box, light verdict, screen geometry for degrees), `targets.ts` (calibration, validation and dot-check targets) and `lineTimes.ts` (time per line).
+Beside the estimators, the entry has small pure helpers the session screens use: `online.ts` (live return-sweep counter, rate meter, a watchdog for a session that stopped measuring), `quality.ts` (framing and distance from the face box, light verdict, screen geometry for degrees), and `targets.ts` (calibration and validation targets). Time per line has one definition, the contract's `lineDwellMs`, computed in the main entry (`analysis/record.ts`).
 
 `src/browser` is type-checked with the DOM by `tsconfig.browser.json`; the rest of the package is checked without it, which is what keeps the main entry safe for the server.
 

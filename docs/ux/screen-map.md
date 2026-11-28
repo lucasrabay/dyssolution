@@ -11,7 +11,7 @@ flowchart TD
 
   setup["0 · Operator setup<br/>context · age band · sensors<br/>Câmera + voz (recommended) / Só voz / Só toque<br/>language PT/EN"]:::op
   consent["Consent placeholder<br/>TCLE / TALE · LGPD art. 14<br/>skipped in the demo"]:::op
-  env["1 · Environment check<br/>face oval · light · frame rate ≥ 15 Hz · mic level<br/>inline coaching"]:::part
+  env["1 · Environment check<br/>face oval · light · frame rate ≥ 20 Hz · mic level<br/>inline coaching"]:::part
   calib["2 · Gaze calibration<br/>9 points, then 5-point validation<br/>operator sees accuracy and precision in degrees"]:::part
   retry{"error too high?"}
   phon["3 · Consciência fonológica<br/>touch + audio"]:::part
