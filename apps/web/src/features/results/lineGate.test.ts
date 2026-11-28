@@ -3,7 +3,7 @@ import type { AssessmentRecord } from '../assessment/types.ts'
 import { DEMO_RECORD_LOW } from './demo.ts'
 import { scoreRecord, sessionLinePct, voiceOnlyByDefault } from './scoring.ts'
 
-/** The low demo record with the line counts of a session (test log T22). */
+/** The low demo record with the line counts of a session (test log T23). */
 function withLines(oral: { lines: number; timed: number } | undefined, silent: { lines: number; timed: number } | undefined, silentPct: number | null): AssessmentRecord {
   const m = DEMO_RECORD_LOW.modules
   return {

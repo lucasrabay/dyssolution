@@ -60,7 +60,7 @@ export interface SessionFile {
   /** What the result screen was built from: the setup and each step's result. */
   assessment: AssessmentRecord
   device: DeviceInfo
-  /** Calibration rounds that failed in this assessment, as measured (test log T19). Empty when none did. */
+  /** Calibration rounds that failed in this assessment, as measured (test log T20). Empty when none did. */
   calibrationFailures: CalibrationFailure[]
 }
 
@@ -170,7 +170,7 @@ export function downloadSessionFile(file: SessionFile, name: string): void {
 /**
  * Both calibration rounds failed: keep what they measured, and, where a
  * finished session would save itself, save the file now. The session may stop
- * here, and then nothing else would be kept (test log T19). Named
+ * here, and then nothing else would be kept (test log T20). Named
  * `…-calibracao.json` so it is not taken for a finished session.
  */
 export function saveCalibrationFailure(assessment: AssessmentRecord, rounds: CalibrationFailure[]): void {

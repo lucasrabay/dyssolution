@@ -630,7 +630,7 @@ export function voiceOnlyPossible(record: AssessmentRecord): boolean {
  * The camera and the calibration were good and only the line share fell
  * short: the gaze could not follow the lines, not the camera the eyes. Then
  * the result leaves the gaze measures out by itself, as "Continuar só com voz"
- * does, instead of asking for a new session (test log T22). Gaze measures
+ * does, instead of asking for a new session (test log T23). Gaze measures
  * still never decide a result here, so a bad gaze session is never a high level.
  */
 export function voiceOnlyByDefault(record: AssessmentRecord): boolean {
@@ -642,7 +642,7 @@ export function voiceOnlyByDefault(record: AssessmentRecord): boolean {
  * Share of the lines read with the camera that the gaze put a time on,
  * percent, pooled over the reading aloud and the silent reading. The quality
  * gate is about the camera, so it counts every line it followed: the silent
- * text alone is two to nine screens, and a reader who skims it (test log T22:
+ * text alone is two to nine screens, and a reader who skims it (test log T23:
  * 2 short screens, 0%, while 6 of 9 screens aloud were measured) refused a
  * whole session. Records made before the counts were kept fall back to the
  * silent text's share. Null when no step was read with the camera.

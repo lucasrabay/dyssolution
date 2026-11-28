@@ -169,7 +169,7 @@ export function simForced(): boolean {
  * `?sim=1&calibracao=falha`: the simulated gaze ignores every dot, so both
  * rounds fail on the check dots. `?sim=1&calibracao=linhas`: it misses only the
  * moving dot, and only on the first round. For seeing the failure and retry
- * screens and the file they save (test log T19, T20) without a camera.
+ * screens and the file they save (test log T20, T21) without a camera.
  */
 export function simCalibrationFault(): 'falha' | 'linhas' | null {
   if (!simForced()) return null
