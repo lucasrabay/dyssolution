@@ -43,6 +43,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T13](#t13--new-logo-in-the-app-favicon-and-pdf) | 11-28 | automated | New D mark in app, favicon, PDF | Pass, all 4 directions |
 | [T14](#t14--keep-still-and-glasses-notes-vitor) | 11-28 | automated | Keep-still and glasses notes on the camera check | Pass |
 | [T15](#t15--the-start-dot-only-at-the-start-of-a-text-lucas) | 11-28 | simulated reader | Start dot on continued screens | Pass: 5 dots in 12 screens, was 12 |
+| [T16](#t16--short-session-for-trying-the-app-out-lucas) | 11-28 | simulated reader | `?short=1`: one text aloud, one silent | Pass: 7 screens for an adult, was 36 |
 
 ---
 
@@ -208,6 +209,25 @@ Every test of the app goes here: automated runs, simulated readers, and people t
   - testers reported the sessions as too long, which is what prompted this. The adult set is 36 screens and about 960 words; before #20 it was 5 screens. → a short session for testers, T16
   - a screen that continues a text now starts with the eyes at the end of the screen before. Its reading allows one second for them to arrive; not yet tried with a real reader.
   - with no dot between screens, a second press of Enter would end the next screen unread. → Enter is ignored for the first 0.8 s of a screen (same PR).
+
+### T16 · Short session for trying the app out (Lucas)
+- **Date / build:** 2026-11-28 · the pull request that adds this entry, on top of #37
+- **Kind:** simulated reader, headless Chromium, production build, `?sim=1`
+- **What we did:** walked the whole flow with Enter four times: `?short=1` as an adult and as 3º ano, the full session as 3º ano, and `?short=1` as an adult again pressing Enter a second time right after every screen appeared
+- **Outcome:**
+
+  | Session | Reading screens | Dots | Questions |
+  |---|---|---|---|
+  | Short, adult | 7 (was 36) | 3 | 0 |
+  | Short, 3º ano | 6 (was 12) | 3 | 2 |
+  | Full, 3º ano | 12 | 5 | 4 |
+
+  - The short session's result screen says "Sessão curta, para testar o aplicativo… Não vale como resultado."
+  - All 7 second presses of Enter were ignored.
+  - Every run reached the result with no page errors.
+- **Problems:**
+  - a short session is not a result: one text errs by about a school year in reading speed, and an adult's cut texts are about 85 words each where the research asks for 230 (190 words in the whole session, against 959). Its file says `sessionLength: "short"` so it is kept apart.
+  - not yet tried by a person.
 
 ---
 
