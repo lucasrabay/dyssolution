@@ -1,18 +1,88 @@
-// Stand-in: lays the text out with the fixed reading layout and plays simulated
-// gaze (from @dyssolution/gaze/testing) while the reader reads. Replaced by the
-// real session; keep the props.
+// The reading itself: the text in the fixed reading layout, gaze streamed in
+// memory with a live line estimate (return sweeps counted as they happen), and
+// at the end the full analysis on the real layout -> a SessionRecord with
+// measures and quality, plus the time per line.
+//
+// When the estimator is not running and calibrated, or the URL has `?sim=1`,
+// simulated gaze is played instead and everything is labelled 'simulado'.
+// Raw samples stay in this component's memory and are dropped at the end.
 
-import { CONTRACT_VERSION, type SessionRecord, type TextLayout } from '@dyssolution/gaze'
-import { mulberry32, planReadingScanpath, plannedPositionAt } from '@dyssolution/gaze/testing'
+import {
+  analyzeRecording,
+  CONTRACT_VERSION,
+  DEFAULT_PIPELINE,
+  typicalLineWidthPx,
+  type GazeSample,
+  type ScreenGeometry,
+  type SessionQuality,
+  type SessionRecord,
+  type TextLayout,
+} from '@dyssolution/gaze'
+import { GazeWatchdog, lineTimesMs, OnlineSweepCounter, type WatchdogReason } from '@dyssolution/gaze/browser'
+import { mulberry32, planReadingScanpath, plannedPositionAt, sampleScanpath, type PlannedFixation } from '@dyssolution/gaze/testing'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Button } from '../../ui/components.tsx'
-import type { ReadingSessionProps } from './types.ts'
+import { currentCalibration, gazeProvider, gazeReady, sessionGeometry } from './engine.ts'
 import { measureLayout } from './layout.ts'
+import { useSessionStrings } from './strings.ts'
+import type { LiveGaze, ReadingSessionProps } from './types.ts'
+import './session.css'
 
-export function ReadingSession({ text, fontPx = 32, onLayout, onLiveGaze, onDone }: ReadingSessionProps) {
+const SIM_GEOMETRY_HZ = 30
+
+function onlineCounter(layout: TextLayout): OnlineSweepCounter {
+  const s = DEFAULT_PIPELINE.sweep
+  return new OnlineSweepCounter({
+    minDropPx: s.minDropFraction * (typicalLineWidthPx(layout.lines) ?? 0),
+    windowMs: s.windowMs,
+    minIntervalMs: s.minIntervalMs,
+    startGraceMs: s.startGraceMs,
+    lineCount: layout.lines.length,
+    oneEuro: DEFAULT_PIPELINE.oneEuro,
+  })
+}
+
+/** Runs the pipeline on a recording and builds the record (pure apart from the clock). */
+function buildRecord(
+  textId: string,
+  samples: readonly GazeSample[],
+  layout: TextLayout,
+  geometry: ScreenGeometry,
+  startT: number,
+  endT: number,
+  quality: Pick<SessionQuality, 'estimator' | 'accuracyDeg' | 'correctLinePct'>,
+): { record: SessionRecord; lineTimesMs: (number | null)[] } {
+  const analysis = analyzeRecording(samples, layout.lines, geometry, DEFAULT_PIPELINE)
+  const readingMs = endT - startT
+  const record: SessionRecord = {
+    contractVersion: CONTRACT_VERSION,
+    textId,
+    startedAt: new Date(Date.now() - (performance.now() - startT)).toISOString(),
+    readingMs,
+    quality: {
+      ...quality,
+      samplesPerSecond: analysis.sampling.hz ?? 0,
+      validSamplePct: analysis.sampling.validPct ?? 0,
+      lineChangesDetected: analysis.sweeps.length,
+      lineChangesExpected: analysis.lineChangesExpected,
+    },
+    measures: analysis.metrics,
+  }
+  return { record, lineTimesMs: lineTimesMs(layout.lines.length, analysis.sweeps, analysis.fixations, startT, endT) }
+}
+
+export function ReadingSession({ text, fontPx = 32, onLayout, onLiveGaze, onDone, onUnmeasurable }: ReadingSessionProps) {
+  const s = useSessionStrings()
   const blockRef = useRef<HTMLDivElement>(null)
   const layoutRef = useRef<TextLayout | null>(null)
   const startRef = useRef(performance.now())
+  const samplesRef = useRef<GazeSample[]>([])
+  const doneRef = useRef(false)
+  const realRef = useRef(false)
+  const simPlanRef = useRef<PlannedFixation[] | null>(null)
+  // Callbacks in refs, so a parent re-rendering does not restart the stream.
+  const cb = useRef({ onLiveGaze, onDone, onUnmeasurable, reasons: { 'no-face': s.unmeasNoFace, 'low-rate': s.unmeasLowRate } as Record<WatchdogReason, string> })
+  cb.current = { onLiveGaze, onDone, onUnmeasurable, reasons: { 'no-face': s.unmeasNoFace, 'low-rate': s.unmeasLowRate } }
 
   useLayoutEffect(() => {
     if (!blockRef.current) return
@@ -20,45 +90,102 @@ export function ReadingSession({ text, fontPx = 32, onLayout, onLiveGaze, onDone
     layoutRef.current = layout
     onLayout?.(layout, { width: blockRef.current.offsetWidth, height: blockRef.current.offsetHeight })
     startRef.current = performance.now()
+    samplesRef.current = []
+    doneRef.current = false
   }, [text, fontPx, onLayout])
 
+  // Real gaze: estimates in viewport px -> text-block px, kept in memory.
   useEffect(() => {
     const layout = layoutRef.current
-    if (!layout || !onLiveGaze) return
+    const block = blockRef.current
+    realRef.current = gazeReady()
+    if (!layout || !block || !realRef.current) return
+    const provider = gazeProvider()
+    let origin = block.getBoundingClientRect()
+    const onResize = () => {
+      origin = block.getBoundingClientRect()
+    }
+    addEventListener('resize', onResize)
+    addEventListener('scroll', onResize, true)
+    const counter = onlineCounter(layout)
+    const watchdog = new GazeWatchdog()
+    let stopped = false
+    const fail = (reason: WatchdogReason) => {
+      if (stopped || doneRef.current || !cb.current.onUnmeasurable) return
+      stopped = true
+      off()
+      cb.current.onUnmeasurable(cb.current.reasons[reason])
+    }
+    const off = provider.onSample((g) => {
+      if (stopped || doneRef.current) return
+      const valid = g.x !== null && g.y !== null
+      const x = valid ? (g.x as number) - origin.left : null
+      const y = valid ? (g.y as number) - origin.top : null
+      samplesRef.current.push({ t: g.t, x, y, confidence: g.confidence })
+      watchdog.push(g.t, valid)
+      const line = x !== null ? counter.push(g.t, x) : counter.line()
+      cb.current.onLiveGaze?.({ t: g.t - startRef.current, x, y, line })
+      const reason = watchdog.check(g.t)
+      if (reason) fail(reason)
+    })
+    // Samples can stop altogether (camera gone): check on a timer too.
+    const timer = setInterval(() => {
+      const reason = watchdog.check(performance.now())
+      if (reason) fail(reason)
+    }, 500)
+    return () => {
+      stopped = true
+      off()
+      clearInterval(timer)
+      removeEventListener('resize', onResize)
+      removeEventListener('scroll', onResize, true)
+    }
+  }, [text, fontPx])
+
+  // Simulated gaze: a planned scanpath played in real time, labelled 'simulado'.
+  useEffect(() => {
+    const layout = layoutRef.current
+    if (!layout || realRef.current) return
     const plan = planReadingScanpath(layout, mulberry32(7), { fixationMs: [180, 320], saccadeMs: 30, regressionProb: 0.08 })
+    simPlanRef.current = plan.fixations
     let raf = 0
     const tick = () => {
       const t = performance.now() - startRef.current
       const p = plannedPositionAt(plan.fixations, t)
       const fix = plan.fixations.find((f) => t >= f.tStart && t < f.tEnd)
-      onLiveGaze({ t, x: p ? p.x : null, y: p ? p.y : null, line: fix ? fix.line : null })
+      cb.current.onLiveGaze?.({ t, x: p ? p.x : null, y: p ? p.y : null, line: fix ? fix.line : null } satisfies LiveGaze)
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [text, onLiveGaze])
+  }, [text, fontPx])
 
   const finish = () => {
-    const readingMs = performance.now() - startRef.current
-    const layout = layoutRef.current
-    const lineCount = text.lines.length
-    let measures: SessionRecord['measures'] = {
-      fixationCount: 0, meanFixationMs: null, medianFixationMs: null, forwardCount: 0, regressionCount: 0,
-      returnSweepCount: 0, otherCount: 0, unassignedFixations: 0, dwellPerLineMs: new Array(lineCount).fill(0),
+    if (doneRef.current) return
+    doneRef.current = true
+    const layout = layoutRef.current ?? { lines: [], words: [] }
+    const endT = performance.now()
+    const startT = startRef.current
+    if (realRef.current) {
+      const cal = currentCalibration()
+      const { record, lineTimesMs: times } = buildRecord(text.id, samplesRef.current, layout, cal?.geometry ?? sessionGeometry(), startT, endT, {
+        estimator: gazeProvider().id,
+        accuracyDeg: cal?.accuracyDeg ?? null,
+        correctLinePct: cal?.correctLinePct ?? null,
+      })
+      samplesRef.current = []
+      cb.current.onDone(record, { provenance: 'real', lineTimesMs: times })
+      return
     }
-    if (layout) measures = { ...measures, dwellPerLineMs: layout.lines.map(() => readingMs / lineCount) }
-    const record: SessionRecord = {
-      contractVersion: CONTRACT_VERSION,
-      textId: text.id,
-      startedAt: new Date(Date.now() - readingMs).toISOString(),
-      readingMs,
-      quality: {
-        estimator: 'mediapipe', samplesPerSecond: 30, validSamplePct: 100, accuracyDeg: null, correctLinePct: null,
-        lineChangesDetected: lineCount - 1, lineChangesExpected: lineCount - 1,
-      },
-      measures,
-    }
-    onDone(record, { provenance: 'simulado', lineTimesMs: measures.dwellPerLineMs })
+    // Simulated: sample the planned scanpath like a 30 Hz tracker up to now, and analyse it.
+    const plan = (simPlanRef.current ?? []).filter((f) => f.tStart < endT - startT)
+    const samples = sampleScanpath(plan, mulberry32(11), { hz: SIM_GEOMETRY_HZ, noisePx: 10, timeJitterMs: 2 }).map((g) => ({ ...g, t: g.t + startT }))
+    const { record, lineTimesMs: times } = buildRecord(text.id, samples, layout, sessionGeometry(), startT, endT, {
+      estimator: 'mediapipe',
+      accuracyDeg: null,
+      correctLinePct: null,
+    })
+    cb.current.onDone(record, { provenance: 'simulado', lineTimesMs: times })
   }
 
   return (
@@ -72,7 +199,7 @@ export function ReadingSession({ text, fontPx = 32, onLayout, onLiveGaze, onDone
           </p>
         ))}
       </div>
-      <Button onClick={finish} className="reading-done">Terminei</Button>
+      <Button onClick={finish} className="reading-done" autoFocus>{s.readDone}</Button>
     </div>
   )
 }
