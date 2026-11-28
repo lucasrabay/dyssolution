@@ -25,4 +25,4 @@ export { ReadingDone } from './ReadingDone.tsx'
 /** Camera off + calibration and readings forgotten: call when the assessment ends or restarts. */
 export { releaseGaze, gazeReady, simForced, currentCalibration, type GazeCalibration } from './engine.ts'
 /** The record of the session so far, and the screen width measured during onboarding. */
-export { sessionRecord, currentCheck, setScreenWidthCm } from './engine.ts'
+export { sessionRecord, lastSessionRecord, currentCheck, setScreenWidthCm } from './engine.ts'
