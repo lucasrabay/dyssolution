@@ -1,18 +1,25 @@
 # G2. Does the line-level gaze pipeline, at webcam quality, tell the two ETDD70 groups apart better than total reading time alone?
 
-Answered by: Claude Code session (for Pedro Veloso and Lucas Rabay) · Date: 2026-11-28 · Confidence: **not answered yet**. Steps 1 to 3 are done. The accuracy comparison is written and has been run only on shuffled labels. It waits for Lucas to review the validation split.
+Answered by: Claude Code session (for Pedro Veloso and Lucas Rabay) · Date: 2026-11-28 · Confidence: medium. The pipeline under test is the shipped one and the analysis was fixed in advance. But this is one Czech dataset of 70 children read aloud on a lab tracker, and the intervals are wide.
 
-**Status: interim.** The section "Does gaze beat the stopwatch?" is empty on purpose. Nobody has looked at accuracies on the real labels.
+**How it was run.** The evaluation was committed (`ab27231`) and checked on shuffled labels before the real labels were used. The real-label run was started at Pedro's request before Lucas had reviewed the split. Nothing in the analysis was changed after it.
 
 ## Answer
 
-Not answered yet. What is known so far: on this dataset, the pipeline we ship (pipeline as of commit `c63d3f1`, pull request #25 included) refuses **37% of the readings even on the clean lab data**. All of these refusals are `line-count-mismatch`. Rate, noise and drift barely change that share. Refusals hit the children with dyslexia more often: 57% of them were measurable against 69% of the others on clean data, and 54% against 69% at 30 samples per second. With 35 children per group that gap is not distinguishable from chance (Fisher p = 0.46 and 0.33). It still matters for the comparison: B and C can only run on children who read in a way the sweep counter can follow.
+**On ETDD70, the line-level gaze pipeline does not tell the two groups apart better than total reading time alone, at any quality tested, including clean lab data.** Reading time alone gives AUC 0.92 over all 70 children, and 0.90 on the children whose gaze was measurable. On those same children, gaze plus time gives 0.95 on clean data, 0.94 at 30 per second, and 0.89–0.92 at webcam-like noise and drift. The paired difference (C − A) has a 95% interval that includes zero in every condition (clean: −0.02 to +0.12; 30/s with 2° noise and 4° drift: −0.09 to +0.09). With 70 children we cannot call any of these differences real: as far as this data can tell, the gaze pipeline is no better than a stopwatch.
 
-This describes how one pipeline behaves on one Czech dataset, read aloud on a 250 Hz lab tracker. It says nothing about any individual reader, and it is not a claim about what the product can detect.
+This describes how one pipeline separates two groups in one Czech dataset read aloud on a 250 Hz lab tracker. It says nothing about any individual reader, and it is not a claim about what the product can detect.
+
+Separately, the pipeline refuses **37% of the readings even on the clean lab data**, all as `line-count-mismatch`, and it refuses the children with dyslexia more often: 57% of them were measurable against 69% of the others. That gap is within chance at this size (Fisher p = 0.46). It means the gaze models only ever see children whose reading the line counter could follow.
 
 ## What it changes in the product
 
-Provisional, until step 4 is run:
+- **Total reading time is the measure; gaze measures are descriptions beside it.** Nothing here supports presenting a gaze measure as adding information to reading time. Keep showing total reading time next to every gaze measure, as `CLAUDE.md` already says, and do not word any gaze measure as more telling than the clock.
+- **Worth showing next to total reading time, as descriptions of one reading:** time per line and fixation count. Time per line survives every condition tested (Spearman ρ ≥ 0.99 with the clean value on each of the 7 lines). Fixation count survives 30 per second and 0.4° noise (ρ 0.99), but at 2° its value inflates (median 316 against 172), even though the children keep their order (ρ 0.93). **Mean fixation duration** survives 0.4° but not 2°: at 2° it measures the noise, with a median of 142 ms against 457 ms. **Mean first fixation of a line: drop it.** It does not survive 30 per second even without noise.
+- **Conditions where gaze is not worth having:** sample-to-sample noise around 2° (WebGazer-like). The fixation measures stop meaning fixations, and model B falls to AUC 0.89, at or below time alone (0.90). Also any reading the line counter refuses, which is a third of readings on a 7-line text. Below 20 samples per second the readings are refused anyway. With that limit relaxed, 15 per second still gives AUC 0.91, no better than time.
+- **Model B is not a clean "gaze only" model.** It contains the time on each line, and those times add up to most of the total reading time. That is why B and C come out the same. What gaze could add beyond the clock is therefore at most the difference C − A, and that difference is indistinguishable from zero.
+
+The findings from step 3 still hold:
 
 - **Line counting is the bottleneck, not webcam quality.** At 30 per second, white noise up to 2° and a slow drift up to 4° do not move the share of readings measurable (61–62% in every 30 Hz condition, against 63% on the lab data). What refuses readings is reading behaviour: a look back to the end of the previous line after the return sweep, a line read again, or a line change made in several shorter jumps. The counter cannot tell these from a line change (`F3`). On a 7-line text read aloud by 9–10-year-olds, that is a third of the readings.
 - **The exit sweep of #25 never fired here, and nothing was lost.** In ETDD70 the closing cross is right of and below the last line, at about (1533, 895) px. The move to it goes rightward, so it is never taken for a line change. #25 neither helps nor hurts on this data (identical rows with `endGraceMs` 2500 and 0). The false refusal it guards against comes from our layout, where the eyes leave the text to find the key, so it is still worth keeping.
@@ -104,17 +111,36 @@ Median, and Spearman ρ across children with the clean value. Seeds are averaged
 
 **Does "measurable" select on reading time?** Pooled over groups, the median total reading time is 86 s (IQR 67–132) for measurable readings and 89 s (67–134) for refused ones on clean data. At 30 per second it is 85 s against 93 s. There is no large selection on speed overall. Model A is still compared with C on exactly the same children.
 
-### Does gaze beat the stopwatch? (pending)
+### Does gaze beat the stopwatch?
 
-Not run on the real labels. The evaluation (`research/notebooks/ablation_eval.py`) is fixed in advance:
+The analysis, fixed in advance in `research/notebooks/ablation_eval.py`:
 
-- **Models:** (A) log total reading time; (B) the gazeResult measures: fixation count, mean fixation, mean first fixation of a line, regressions and time on each of the 7 lines, logged; (C) A and B together; B on clean data as the ceiling.
+- **Models:** (A) log total reading time; (B) the `gazeResult` measures, logged: fixation count, mean fixation, mean first fixation of a line, regressions and time on each of the 7 lines; (C) A and B together. B on clean data is the ceiling.
 - **Fitting:** L2 logistic regression with C = 1, not tuned. Scaling is fitted on each training fold.
 - **Validation:** 5-fold stratified cross-validation by child, repeated 10 times.
-- **Uncertainty:** a bootstrap interval over children that refits the whole cross-validation in each resample, a permutation test with 200 shuffles, and a paired bootstrap interval for C − A on the same children.
-- **Not-measurable readings:** not filled in. B and C run on the measurable children, and A is run on all 70 and on those same children.
+- **Uncertainty:** a percentile bootstrap over children that refits the whole cross-validation in each resample (1,000 resamples), and a permutation test with 200 shuffles. Its smallest possible p is 1/201 = 0.005.
+- **Not-measurable readings:** not filled in. A is run on all 70 children and on exactly the measurable ones.
+- **Noisy conditions:** the median AUC over 20 seeds, with the range in square brackets. Intervals in round brackets are for seed 0.
 
-Check on shuffled labels (labels permuted across children before anything is fitted):
+| Condition | A, all 70: AUC (95% CI) | Children measurable | A, same children | B | C | C − A, same children (95% CI) |
+|---|---|---|---|---|---|---|
+| clean, 250/s | 0.92 (0.82–0.97) | 44 | 0.90 (0.77–0.98) | 0.95 (0.83–0.99) | 0.95 (0.83–0.99) | −0.02 to +0.12 |
+| 30/s | 0.92 (0.83–0.96) | 43 | 0.90 (0.74–0.98) | 0.94 (0.81–0.99) | 0.94 (0.81–0.99) | −0.03 to +0.16 |
+| 30/s, 0.4° | 0.92 (0.81–0.97) | 43 | 0.90 (0.73–0.98) | 0.92 [0.91–0.96] (0.75–0.98) | 0.92 [0.91–0.96] (0.75–0.98) | −0.05 to +0.11 |
+| 30/s, 2° | 0.92 (0.82–0.97) | 43 | 0.90 (0.75–0.98) | 0.89 [0.85–0.93] (0.73–0.98) | 0.89 [0.85–0.93] (0.73–0.98) | −0.09 to +0.07 |
+| 30/s, 0.4°, drift 2° | 0.92 (0.82–0.97) | 43 | 0.90 (0.75–0.98) | 0.92 [0.90–0.96] (0.77–0.98) | 0.92 [0.90–0.96] (0.77–0.98) | −0.06 to +0.11 |
+| 30/s, 0.4°, drift 4° | 0.92 (0.82–0.96) | 43 | 0.90 (0.76–0.98) | 0.92 [0.90–0.95] (0.76–0.99) | 0.92 [0.90–0.95] (0.76–0.99) | −0.08 to +0.14 |
+| 30/s, 2°, drift 2° | 0.92 (0.82–0.97) | 44 | 0.90 (0.75–0.98) | 0.89 [0.87–0.92] (0.72–0.98) | 0.89 [0.87–0.92] (0.72–0.98) | −0.10 to +0.05 |
+| 30/s, 2°, drift 4° | 0.92 (0.81–0.97) | 43 | 0.90 (0.75–0.98) | 0.90 [0.88–0.92] (0.74–0.97) | 0.90 [0.88–0.92] (0.74–0.97) | −0.09 to +0.09 |
+| 15/s, 0.4°, rate limit relaxed | 0.92 (0.82–0.97) | 44 | 0.90 (0.76–0.98) | 0.91 [0.90–0.92] (0.76–0.97) | 0.91 [0.89–0.93] (0.76–0.97) | −0.08 to +0.07 |
+
+Accuracy at 0.5 follows the same pattern. A on all 70 gives 0.83 (0.73–0.91), against 0.50 for the larger group. On the measurable children, A gives 0.79–0.80 and C gives 0.77–0.89, against 0.55–0.56 for the larger group. Every model in every condition beats shuffled labels (permutation p = 0.005, the smallest possible).
+
+**In plain words:** every interval overlaps, and every C − A interval contains zero. The best case for gaze is clean lab data, at +0.05 in AUC (0.95 against 0.90). Even there the difference cannot be told from noise with 44 children. At webcam-like noise of 2°, the point estimate for gaze is below time alone.
+
+**What the selection does to A.** Restricting to measurable children costs reading time a little: 0.90 against 0.92 on all 70. Comparing C with A on all 70 would make gaze look worse than it is, which is why the comparison above uses the same children.
+
+### The evaluation checked on shuffled labels first
 
 Two runs, each on shuffled labels permuted across children before anything is fitted.
 
@@ -154,7 +180,8 @@ Two runs, each on shuffled labels permuted across children before anything is fi
 
 ## Limits
 
-- **Not yet the answer.** See the status line above.
+- **Run before the split review.** The real-label run came before Lucas reviewed the split. The analysis was committed and unchanged, but the review could still find a flaw that changes these numbers.
+- **Same text, same children, no external test.** All results are cross-validated within the 70 children on one text. No held-out cohort was used.
 - **Czech, read aloud, lab tracker, one text.** The degradation imitates rate, white noise and slow drift. It does not imitate head movement, lighting, motion blur, frame-time jitter, an estimator's own smoothing, or noise that is correlated from sample to sample, as real webcam noise is.
 - **7 lines.** Our layout has 3 to 5. With fewer lines there are fewer chances to miscount, so the refusal rate here is probably an overestimate for our texts. That has not been measured.
 - **The dot check is not simulated.** In the product a reading can also be refused for `check-failed`, which this experiment cannot show.
