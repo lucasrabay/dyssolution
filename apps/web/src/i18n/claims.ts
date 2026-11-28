@@ -24,6 +24,11 @@ export const useClaims = defineStrings('claims', {
     levelInconclusive: 'Inconclusivo',
     gazeExplainer: 'O olhar mostra onde a leitura trava, porque o cérebro demora mais para decodificar.',
     provisionalBand: 'Faixa de referência provisória (literatura). Normas para o português do Brasil ainda estão sendo construídas.',
+    scoreLabel: 'Índice de sinais na leitura',
+    scoreHint:
+      'De 0 a 100: quanto mais alto, mais sinais de dificuldade na leitura nesta sessão. A faixa sombreada mostra a incerteza, mais larga quando menos módulos foram medidos. Não é uma probabilidade de nenhuma condição.',
+    clinicReferral:
+      'Triagem de leitura com sinais de dificuldade (perfil: {profile}). Indicação de avaliação fonoaudiológica e neuropsicológica para investigação diagnóstica. Instrumento de triagem; não constitui diagnóstico.',
   },
   en: {
     footer: 'Screening tool — does not replace a clinical evaluation.',
@@ -41,5 +46,10 @@ export const useClaims = defineStrings('claims', {
     levelInconclusive: 'Inconclusive',
     gazeExplainer: 'The eyes show where reading gets stuck, because the brain takes longer to decode.',
     provisionalBand: 'Provisional reference band (literature). Norms for Brazilian Portuguese are still being built.',
+    scoreLabel: 'Reading signs index',
+    scoreHint:
+      'From 0 to 100: the higher, the more signs of reading difficulty in this session. The shaded band shows the uncertainty, wider when fewer modules were measured. It is not a probability of any condition.',
+    clinicReferral:
+      'Reading screening with signs of difficulty (profile: {profile}). Referral for speech-language and neuropsychological evaluation for diagnostic investigation. Screening instrument; not a diagnosis.',
   },
 })
