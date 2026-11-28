@@ -9,7 +9,8 @@ import { CONTRACT_VERSION, type ReadingRecord, type ReadingTask, type SessionRec
 import type { ScreenGeometry } from '../types.ts'
 import { analyzeRecording } from './pipeline.ts'
 import { gazeResult, wordCount, wordsPerMinute } from './record.ts'
-import { makeGridLayout, mulberry32, planReadingScanpath, sampleScanpath } from './synthetic.ts'
+import { makeGridLayout, mulberry32, planReadingScanpath, sampleScanpath, type PlannedFixation } from './synthetic.ts'
+import { voiceResult, type SpeechSegment } from './voice.ts'
 
 export interface SampleRecordOptions {
   /** Same seed, same record. */
@@ -20,6 +21,8 @@ export interface SampleRecordOptions {
   checkPassed?: boolean
   /** Whether a microphone was there for the readings aloud. */
   microphone?: boolean
+  /** Whether the simulated reader spoke during the readings aloud. False gives readings with no speech. */
+  speech?: boolean
   startedAt?: string
 }
 
@@ -28,6 +31,23 @@ const DISTANCE_CM = 60
 /** The text appears, and the reader takes a moment to start and to press the key at the end. */
 const START_MS = 500
 const END_MS = 400
+/** Reading aloud, the voice trails the eyes; the reader is quiet during a return sweep. */
+const VOICE_LAG_MS = 300
+
+/** What a voice detector would hear: one stretch of speech per line, behind the eyes. */
+function simulatedSpeech(fixations: readonly PlannedFixation[]): SpeechSegment[] {
+  const segments: SpeechSegment[] = []
+  let line = -1
+  for (const f of fixations) {
+    if (f.line !== line) {
+      segments.push({ startMs: f.tStart + VOICE_LAG_MS, endMs: f.tEnd + VOICE_LAG_MS })
+      line = f.line
+    } else {
+      segments[segments.length - 1].endMs = f.tEnd + VOICE_LAG_MS
+    }
+  }
+  return segments
+}
 
 function simulateReading(task: ReadingTask, rng: () => number, hz: number, geometry: ScreenGeometry, options: SampleRecordOptions): ReadingRecord {
   const { text, mode } = task
@@ -55,11 +75,8 @@ function simulateReading(task: ReadingTask, rng: () => number, hz: number, geome
 
   let voice: ReadingRecord['voice'] = null
   if (mode === 'aloud') {
-    const speechMs = Math.round(lastFixationEnd - START_MS)
-    voice =
-      options.microphone === false
-        ? { status: 'not-measurable', reasons: ['no-microphone'] }
-        : { status: 'measured', measures: { speechMs, wordsPerMinute: wordsPerMinute(words, speechMs) } }
+    const segments = options.microphone === false ? null : options.speech === false ? [] : simulatedSpeech(plan.fixations)
+    voice = voiceResult(segments, { startMs: 0, endMs: readingMs }, words)
   }
 
   return {

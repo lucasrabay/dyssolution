@@ -1,6 +1,6 @@
-// Defaults of the analysis pipeline and of the estimator check. Every number
-// here came from dysdetect, the measurement prototype; the comments say what
-// evidence each one rests on.
+// Defaults of the analysis pipeline, of the estimator check and of the quality
+// limits. The gaze numbers came from dysdetect, the measurement prototype; the
+// comments say what evidence each one rests on.
 
 /**
  * How a fixation gets its text line.
@@ -95,4 +95,35 @@ export const QUALITY_LIMITS: QualityLimits = {
   // and nothing could be read from them. A simulated reader at 30 per second
   // gives about one per word.
   minFixationsPerLine: 3,
+}
+
+export interface VoiceLimits {
+  /** Voice of a reading aloud gives no result with less voiced time than this... */
+  minVoicedMs: number
+  /** ...or with less than the text would take at this many words per minute of voiced time. */
+  maxWordsPerVoicedMinute: number
+}
+
+/**
+ * When the voice of a reading aloud counts as 'no-speech' (analysis/voice.ts).
+ * Voiced time is the sum of the stretches the detector marked as speech, so
+ * pauses are not in it. Like QUALITY_LIMITS, fixed before any session is run.
+ *
+ * Both numbers are provisional: no recording of a child reading aloud has been
+ * through the detector yet.
+ */
+export const VOICE_LIMITS: VoiceLimits = {
+  // Provisional, resting on nothing measured. A single cough or a short word
+  // to someone in the room is assumed to be under a second; the app's own
+  // voice helpers (apps/web/src/features/reading/timeline.ts) already ignore
+  // less than a second of voice, and this keeps the two in step.
+  minVoicedMs: 1000,
+  // Alves et al. 2021 (CoDAS, n = 535, 2º–9º ano, research/sources/3-…): the
+  // mean plus three standard deviations of oral reading rate stays at or below
+  // about 242 words per minute in every school year (8º ano: 162.7 + 3 × 26.4).
+  // That rate is over the whole reading, pauses included; voiced time leaves
+  // the pauses out, so the same reading is faster per voiced minute. 400 allows
+  // for that. How much of a child's reading the detector marks as voiced has
+  // not been measured, so the margin is provisional.
+  maxWordsPerVoicedMinute: 400,
 }
