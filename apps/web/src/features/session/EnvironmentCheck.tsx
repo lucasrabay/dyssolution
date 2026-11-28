@@ -45,7 +45,7 @@ export function EnvironmentCheck(props: EnvironmentCheckProps) {
 function SimulatedEnvironment({ needsCamera, needsMic, onDone }: EnvironmentCheckProps) {
   const s = useSessionStrings()
   return (
-    <Screen title={needsCamera ? s.envTitle : s.envTitleMic} lead={s.calSimulated}>
+    <Screen title={needsCamera && needsMic ? s.envTitle : needsCamera ? s.envTitleCamera : s.envTitleMic} lead={s.calSimulated}>
       <Button
         onClick={() =>
           onDone({
@@ -61,7 +61,7 @@ function SimulatedEnvironment({ needsCamera, needsMic, onDone }: EnvironmentChec
   )
 }
 
-function RealEnvironment({ needsCamera, needsMic, onDone, onFallback }: EnvironmentCheckProps) {
+function RealEnvironment({ needsCamera, needsMic, onDone, onFallback, onUseCameraOnly }: EnvironmentCheckProps) {
   const s = useSessionStrings()
   const [cam, setCam] = useState<CamState>({ kind: needsCamera ? 'starting' : 'off' })
   const [mic, setMic] = useState<MicState>(needsMic ? 'starting' : 'off')
@@ -227,7 +227,11 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback }: Environm
         lead={s.micDeniedHelp}
         actions={
           <>
-            <Button onClick={() => onFallback('toque')}>{s.useTouchOnly}</Button>
+            {needsCamera && onUseCameraOnly ? (
+              <Button onClick={onUseCameraOnly}>{s.useCameraOnly}</Button>
+            ) : (
+              <Button onClick={() => onFallback('toque')}>{s.useTouchOnly}</Button>
+            )}
             <Button variant="secondary" onClick={() => setAttempt((a) => a + 1)}>{s.retry}</Button>
           </>
         }
@@ -271,13 +275,17 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback }: Environm
 
   return (
     <Screen
-      title={needsCamera ? s.envTitle : s.envTitleMic}
+      title={needsCamera && needsMic ? s.envTitle : needsCamera ? s.envTitleCamera : s.envTitleMic}
       lead={needsCamera ? s.envLead : s.envLeadMic}
       actions={
         <>
           <Button onClick={finish} disabled={!ready}>{s.continue}</Button>
           {!ready && elapsed > ANYWAY_AFTER_MS && (
             <Button variant="ghost" onClick={finish}>{s.continueAnyway}</Button>
+          )}
+          {/* Background voices would be taken for the reader's: drop the microphone, keep the gaze. */}
+          {needsCamera && needsMic && cam.kind === 'running' && onUseCameraOnly && (
+            <Button variant="ghost" onClick={onUseCameraOnly}>{s.noisyRoom}</Button>
           )}
         </>
       }

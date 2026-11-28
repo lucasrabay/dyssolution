@@ -5,6 +5,7 @@
 import type { Lang } from '../../i18n/index.tsx'
 import type { useClaims } from '../../i18n/claims.ts'
 import type { AgeBand, AssessmentRecord, CareContext, ModuleId, SensorMode } from '../assessment/types.ts'
+import { usesCamera } from '../assessment/sensors.ts'
 import { num } from './format.ts'
 import type { FeatureId, Level, Profile, Scored } from './scoring.ts'
 import type { ResultStrings } from './strings.ts'
@@ -38,7 +39,7 @@ const round = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d
 
 export function buildPayload(record: AssessmentRecord, s: Scored): ReportPayload {
   const m = record.modules
-  const gaze = record.setup.sensorMode === 'camera-voz' && !s.gazeIgnored
+  const gaze = usesCamera(record.setup.sensorMode) && !s.gazeIgnored
   const cal = gaze ? m.calibration : undefined
   return {
     kind: 'resumo-triagem-leitura',

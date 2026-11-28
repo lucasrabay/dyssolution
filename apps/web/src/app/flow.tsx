@@ -3,6 +3,7 @@
 
 import { createContext, useCallback, useContext, useMemo, useReducer, type ReactNode } from 'react'
 import type { AssessmentRecord, ModuleId, ModuleResults, SensorMode, Setup } from '../features/assessment/types.ts'
+import { usesCamera, usesMic } from '../features/assessment/sensors.ts'
 
 export type StepId =
   | 'setup'
@@ -59,8 +60,8 @@ const NEEDS: Partial<Record<StepId, { camera?: boolean; mic?: boolean }>> = {
 export function stepRuns(step: StepId, mode: SensorMode): boolean {
   const need = NEEDS[step]
   if (!need) return true
-  if (need.camera && mode !== 'camera-voz') return false
-  if (need.mic && mode === 'toque') return false
+  if (need.camera && !usesCamera(mode)) return false
+  if (need.mic && !usesMic(mode)) return false
   return true
 }
 

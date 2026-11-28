@@ -7,6 +7,7 @@ export const useSessionStrings = defineStrings('session', {
     envTitle: 'Vamos preparar a câmera e o microfone',
     envLead: 'A imagem fica só neste aparelho. Nada é gravado nem enviado.',
     envTitleMic: 'Vamos testar o microfone',
+    envTitleCamera: 'Vamos preparar a câmera',
     envLeadMic: 'O som é analisado só neste aparelho. Nada é gravado nem enviado.',
     envStarting: 'Ligando a câmera…',
     envLoadingModel: 'Preparando o acompanhamento do olhar…',
@@ -49,6 +50,8 @@ export const useSessionStrings = defineStrings('session', {
     micDenied: 'Não temos acesso ao microfone.',
     micDeniedHelp: 'Dá para continuar só com toque. Para usar o microfone, permita o acesso no navegador e recarregue a página.',
     useVoiceOnly: 'Continuar só com voz',
+    useCameraOnly: 'Continuar só com câmera',
+    noisyRoom: 'Ambiente barulhento? Continuar só com câmera',
     useTouchOnly: 'Continuar só com toque',
     retry: 'Tentar de novo',
 
@@ -89,6 +92,7 @@ export const useSessionStrings = defineStrings('session', {
     envTitle: "Let's set up the camera and microphone",
     envLead: 'The picture stays on this device. Nothing is recorded or sent.',
     envTitleMic: "Let's test the microphone",
+    envTitleCamera: "Let's set up the camera",
     envLeadMic: 'Sound is analysed on this device only. Nothing is recorded or sent.',
     envStarting: 'Turning the camera on…',
     envLoadingModel: 'Preparing gaze tracking…',
@@ -131,6 +135,8 @@ export const useSessionStrings = defineStrings('session', {
     micDenied: 'We have no access to the microphone.',
     micDeniedHelp: 'You can continue with touch only. To use the microphone, allow access in the browser and reload the page.',
     useVoiceOnly: 'Continue with voice only',
+    useCameraOnly: 'Continue with camera only',
+    noisyRoom: 'Noisy room? Continue with camera only',
     useTouchOnly: 'Continue with touch only',
     retry: 'Try again',
 

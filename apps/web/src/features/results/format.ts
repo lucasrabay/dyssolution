@@ -101,7 +101,7 @@ export function contextLabel(record: AssessmentRecord, t: ResultStrings): string
 
 export function modeLabel(record: AssessmentRecord, t: ResultStrings): string {
   const m = record.setup.sensorMode
-  return t[m === 'camera-voz' ? 'mode_camera_voz' : m === 'voz' ? 'mode_voz' : 'mode_toque']
+  return t[m === 'camera-voz' ? 'mode_camera_voz' : m === 'camera' ? 'mode_camera' : m === 'voz' ? 'mode_voz' : 'mode_toque']
 }
 
 export function dateLabel(iso: string, lang: Lang): string {
