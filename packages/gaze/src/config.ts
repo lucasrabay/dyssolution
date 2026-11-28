@@ -70,3 +70,29 @@ export const DEFAULT_VERDICT: VerdictParams = {
   maxAccuracyToLineSpacing: 0.5,
   minCorrectLinePct: 80,
 }
+
+export interface QualityLimits {
+  /** Gaze of a reading gives no result below this many samples per second. */
+  minSamplesPerSecond: number
+  /** ...or with fewer fixations than this per line of the text, on average. */
+  minFixationsPerLine: number
+}
+
+/**
+ * When the gaze of a reading counts as not measurable, on top of the dot check
+ * (DEFAULT_VERDICT) and of the line changes having to match the text. Fixed
+ * before any session is run, so that who gets a result does not depend on what
+ * the result would have been.
+ *
+ * Both numbers are provisional: they rest on the prototype's three sessions.
+ */
+export const QUALITY_LIMITS: QualityLimits = {
+  // The one session below it ran at 12 to 15 per second (Windows laptop, both
+  // estimators on): MediaPipe gave the right line to 71% of the dot-check
+  // fixations, against 98 to 100% at 30 per second.
+  minSamplesPerSecond: 20,
+  // In that same session WebGazer found 13 fixations on 8 lines (1.6 per line)
+  // and nothing could be read from them. A simulated reader at 30 per second
+  // gives about one per word.
+  minFixationsPerLine: 3,
+}

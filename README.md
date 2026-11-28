@@ -51,13 +51,13 @@ CORE is the research and gaze pair; PRODUCT is the app and features pair. Who is
 
 ## How the two halves meet
 
-The product side hands the session one text and gets one record back:
+The product side hands the session a request, the texts to read and how, and gets one record back:
 
 ```tsx
-<ReadingSession text={text} onDone={(record) => …} />
+<ReadingSession request={request} onDone={(record) => …} />
 ```
 
-`ReadingText` and `SessionRecord` are defined in [packages/gaze/src/contract.ts](packages/gaze/src/contract.ts). Core owns everything behind that component; product owns everything around it. The component does not exist yet. Until it does, product can build against simulated gaze from `@dyssolution/gaze/testing`. The camera and the estimators already run: `npm run dev`, then http://localhost:5273/?check=1.
+`SessionRequest` and `SessionRecord` are defined in [packages/gaze/src/contract.ts](packages/gaze/src/contract.ts). Core owns everything behind that component; product owns everything around it. The component does not exist yet. Until it does, product can build against `sampleSessionRecord(request)` from `@dyssolution/gaze/testing`, which returns the record a session could give. The camera and the estimators already run: `npm run dev`, then http://localhost:5273/?check=1.
 
 The web app talks to the server only through `/api`, on its own address. Nothing else leaves the browser, and video never does. See [docs/privacy.md](docs/privacy.md).
 

@@ -5,7 +5,7 @@ Owned by the core pair. Estimates gaze from the webcam and turns gaze samples in
 | Entry | Use |
 |---|---|
 | `@dyssolution/gaze` | The session contract, the analysis pipeline and its defaults. No browser APIs, so the server can import it. |
-| `@dyssolution/gaze/testing` | Simulated gaze with a known answer, for tests and for building screens without a camera. |
+| `@dyssolution/gaze/testing` | Simulated gaze with a known answer, and `sampleSessionRecord`, for tests and for building screens without a camera. |
 | `@dyssolution/gaze/browser` | The camera, the frame clock and the estimators. Needs a browser; the server must not import it. |
 
 Apps import only from these entries. Everything else under `src/` is internal.
@@ -13,7 +13,7 @@ Apps import only from these entries. Everything else under `src/` is internal.
 ## What is here
 
 ```
-src/contract.ts      ReadingText in, SessionRecord out: the seam with the product side
+src/contract.ts      SessionRequest in, SessionRecord out: the seam with the product side
 src/config.ts        pipeline and check defaults, with the evidence behind each number
 src/types.ts         samples, fixations, saccades, text layout
 src/analysis/        smoothing, fixation detection, line assignment, measures, the dot check
