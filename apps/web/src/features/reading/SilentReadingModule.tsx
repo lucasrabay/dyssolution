@@ -1,24 +1,31 @@
 // Leitura silenciosa: one text read with the eyes only, in the gaze session.
-// Line-level measures only; assignableLinePct from the unassigned fixations
-// (./result.ts).
+// The text can span several screens of 3 to 5 lines (../texts/texts.ts),
+// read one after the other and scored as one text (./result.ts), followed by
+// its question. Line-level measures only; assignableLinePct from the
+// unassigned fixations (./result.ts).
 
-import { useEffect, useMemo, useState } from 'react'
-import { useLang } from '../../i18n/index.tsx'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { fill, useLang } from '../../i18n/index.tsx'
 import { playCue, stopCue } from '../../lib/audio/cues.ts'
 import { Button, Screen } from '../../ui/components.tsx'
-import type { SilentReadingResult } from '../assessment/types.ts'
+import type { ReadingTextResult, SilentReadingResult } from '../assessment/types.ts'
 import type { ModuleProps } from '../modules/types.ts'
 import { pickTexts, textTitle } from '../texts/index.ts'
 import { LiveReading, type LiveFinish } from './LiveReading.tsx'
 import { InstantReplay, PrerecordedOverlay } from './Playback.tsx'
 import type { PlayItem } from './player.ts'
-import { assignableLinePct, textResult } from './result.ts'
-import { PresentationControl, Transition, useLazyBroadcaster, useObserverOpener, useReadingShortcuts } from './shared.tsx'
+import { assignableLinePct, mergeScreenResults, textResult } from './result.ts'
+import { ComprehensionCheck, PresentationControl, Transition, useLazyBroadcaster, useObserverOpener, useReadingShortcuts } from './shared.tsx'
 import { useReadingStrings } from './strings.ts'
 import { rememberTrace } from './traceStore.ts'
 import './reading.css'
 
-type Phase = { k: 'intro' } | { k: 'reading' } | { k: 'done'; result: SilentReadingResult; item: PlayItem } | { k: 'unmeasurable'; reason: string }
+type Phase =
+  | { k: 'intro' }
+  | { k: 'reading'; screen: number }
+  | { k: 'question'; result: SilentReadingResult }
+  | { k: 'done'; result: SilentReadingResult }
+  | { k: 'unmeasurable'; screen: number; reason: string }
 
 export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<SilentReadingResult>) {
   const s = useReadingStrings()
@@ -31,7 +38,15 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
   const observer = useObserverOpener()
   const broadcaster = useLazyBroadcaster()
   const camera = setup.sensorMode === 'camera-voz'
-  const meta = { title: textTitle(text.id, lang), role: 'medido' as const, index: 0, count: 1 }
+  const parts = useRef<ReadingTextResult[]>([])
+  const items = useRef<PlayItem[]>([])
+  const allReal = useRef(true)
+
+  const count = text.screens.length
+  const meta = (screen: number) => {
+    const title = textTitle(text.id, lang)
+    return { title: count > 1 ? fill(s.screenOf, { title, n: screen + 1, m: count }) : title, role: 'medido' as const, index: 0, count: 1 }
+  }
 
   useEffect(() => setReplay(null), [phase])
 
@@ -48,17 +63,24 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
     )
   }
 
-  const onFinish = (f: LiveFinish) => {
+  const onFinish = (screen: number) => (f: LiveFinish) => {
     rememberTrace(f.trace)
-    const r = textResult(f)
+    parts.current[screen] = textResult(f)
+    items.current[screen] = { trace: f.trace, ...meta(screen) }
+    if (f.trace.gazeProvenance !== 'real') allReal.current = false
+    if (screen + 1 < count) {
+      setPhase({ k: 'reading', screen: screen + 1 })
+      return
+    }
+    const r = mergeScreenResults(text.id, parts.current.slice(0, count))
     const result: SilentReadingResult = {
-      provenance: f.trace.gazeProvenance === 'real' ? 'real' : 'simulado',
+      provenance: allReal.current ? 'real' : 'simulado',
       startedAt: startedAt.iso,
       durationMs: Math.round(performance.now() - startedAt.t),
       text: r,
-      assignableLinePct: assignableLinePct(f.session, r.lineCount),
+      assignableLinePct: assignableLinePct(r.session, r.lineCount),
     }
-    setPhase({ k: 'done', result, item: { trace: f.trace, ...meta } })
+    setPhase({ k: 'question', result })
   }
 
   let body
@@ -74,8 +96,11 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
                 autoFocus
                 onClick={() => {
                   stopCue()
+                  parts.current = []
+                  items.current = []
+                  allReal.current = true
                   setStartedAt({ iso: new Date().toISOString(), t: performance.now() })
-                  setPhase({ k: 'reading' })
+                  setPhase({ k: 'reading', screen: 0 })
                 }}
               >
                 {s.start}
@@ -91,17 +116,28 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
     case 'reading':
       body = (
         <LiveReading
-          text={text}
+          key={phase.screen}
+          text={text.screens[phase.screen]}
           kind="silent"
           camera
           voice={null}
           broadcaster={broadcaster}
-          meta={meta}
-          onFinish={onFinish}
-          onUnmeasurable={(reason) => setPhase({ k: 'unmeasurable', reason })}
+          meta={meta(phase.screen)}
+          onFinish={onFinish(phase.screen)}
+          onUnmeasurable={(reason) => setPhase({ k: 'unmeasurable', screen: phase.screen, reason })}
         />
       )
       break
+    case 'question': {
+      const result = phase.result
+      body = (
+        <ComprehensionCheck
+          question={text.question}
+          onAnswer={(correct) => setPhase({ k: 'done', result: { ...result, text: { ...result.text, comprehensionCorrect: correct } } })}
+        />
+      )
+      break
+    }
     case 'done':
       body = (
         <Transition
@@ -109,7 +145,7 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
           actions={
             <>
               <Button onClick={() => onDone(phase.result)}>{s.continue}</Button>
-              <Button variant="secondary" onClick={() => setReplay([phase.item])}>{s.replay}</Button>
+              <Button variant="secondary" onClick={() => setReplay(items.current.filter(Boolean))}>{s.replay}</Button>
             </>
           }
         />
@@ -122,7 +158,7 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
           lead={phase.reason}
           actions={
             <>
-              <Button onClick={() => setPhase({ k: 'reading' })}>{s.retryText}</Button>
+              <Button onClick={() => setPhase({ k: 'reading', screen: phase.screen })}>{s.retryText}</Button>
               <Button variant="secondary" onClick={() => onSkip('quality')}>{s.skipModule}</Button>
             </>
           }

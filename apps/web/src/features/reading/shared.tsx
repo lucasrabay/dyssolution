@@ -1,8 +1,10 @@
 // Pieces shared by the two reading modules: the demo shortcuts, the
-// "Modo apresentação" control and the soft transition screen.
+// "Modo apresentação" control, the soft transition screen and the question
+// after each measured text.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button, Screen } from '../../ui/components.tsx'
+import type { ComprehensionQuestion } from '../texts/index.ts'
 import { createBroadcaster, openObserverWindow, type Broadcaster } from './channel.ts'
 
 /**
@@ -82,5 +84,26 @@ export function Transition({ message, actions }: { message: string; actions: Rea
         <div className="rd-check" aria-hidden="true" />
       </Screen>
     </div>
+  )
+}
+
+/**
+ * The question after a measured text. It checks the text was read, since a
+ * reader whose mind wanders shows longer fixations that look like difficulty
+ * (research/findings/D-E-test-text.md). The reader never learns whether the
+ * answer was right.
+ */
+export function ComprehensionCheck({ question, onAnswer }: { question: ComprehensionQuestion; onAnswer: (correct: boolean) => void }) {
+  const s = useReadingStrings()
+  return (
+    <Screen title={question.prompt} lead={s.questionLead}>
+      <div className="rd-question-options">
+        {question.options.map((option, i) => (
+          <Button key={option} variant="secondary" onClick={() => onAnswer(i === question.answer)}>
+            {option}
+          </Button>
+        ))}
+      </div>
+    </Screen>
   )
 }

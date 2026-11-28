@@ -22,11 +22,12 @@ const useS = defineStrings('setup', {
     autoavaliacao: 'Autoavaliação',
     autoavaliacaoHint: 'Para adultos; o resultado aparece primeiro só para a pessoa',
     age: 'Faixa de idade',
-    age69Hint: '1º ao 4º ano, guiado por um adulto',
-    age1017Hint: 'Faz sozinho, com um adulto por perto',
+    age69Hint: '3º e 4º ano, guiado por um adulto. O 1º e o 2º ano ficam de fora: nessa idade a dificuldade se confunde com a alfabetização.',
+    age1017Hint: '5º ano ao ensino médio. Faz sozinho, com um adulto por perto',
     age18Hint: 'Faz sozinho',
-    exactAge: 'Idade (opcional)',
-    exactAgeHint: 'Aos 6 e 7 anos as instruções aparecem em CAIXA ALTA (letra bastão).',
+    schoolYear: 'Ano escolar',
+    schoolYearHint: 'Define os textos de leitura e a referência da série.',
+    secondary: 'Ensino médio',
     notGiven: 'Não sei',
     sensors: 'Sensores',
     sensorsHint: 'Se a câmera ou o microfone falharem, a avaliação continua com menos sensores e o resultado diz o que não foi medido.',
@@ -78,11 +79,12 @@ const useS = defineStrings('setup', {
     autoavaliacao: 'Self-assessment',
     autoavaliacaoHint: 'For adults; the result is shown to the person first',
     age: 'Age band',
-    age69Hint: 'Grades 1 to 4, guided by an adult',
-    age1017Hint: 'On their own, an adult nearby',
+    age69Hint: 'Grades 3 and 4, guided by an adult. Grades 1 and 2 are left out: at that age difficulty is mixed up with learning to read.',
+    age1017Hint: 'Grade 5 to secondary school. On their own, an adult nearby',
     age18Hint: 'On their own',
-    exactAge: 'Age (optional)',
-    exactAgeHint: 'At 6 and 7, instructions are shown in CAPITAL LETTERS.',
+    schoolYear: 'School year',
+    schoolYearHint: 'Sets the reading texts and the reference for the year.',
+    secondary: 'Secondary school',
     notGiven: 'Not sure',
     sensors: 'Sensors',
     sensorsHint: 'If the camera or microphone fails, the assessment continues with fewer sensors and the result says what was not measured.',
@@ -155,12 +157,20 @@ function minutes(n: number, lang: Lang): string {
   return lang === 'pt' ? String(n).replace('.', ',') : String(n)
 }
 
+/**
+ * School years offered per band. 1º and 2º ano are left out: there, reading
+ * difficulty is mostly not yet being literate (docs/decisions/0006-three-age-bands.md).
+ * "Ensino médio" and "Não sei" give no year, and the 10-17 texts then follow.
+ */
+type SchoolYearChoice = 'none' | 'medio' | '3' | '4' | '5' | '6' | '7' | '8' | '9'
+const YEARS: Record<'6-9' | '10-17', SchoolYearChoice[]> = { '6-9': ['3', '4'], '10-17': ['5', '6', '7', '8', '9'] }
+
 export function OperatorSetup({ onStart }: { onStart: (setup: Setup) => void }) {
   const s = useS()
   const tagline = useBrandStrings()[useBrand()]
   const [context, setContext] = useState<CareContext>('escola')
   const [ageBand, setAgeBand] = useState<AgeBand>('6-9')
-  const [age, setAge] = useState<'none' | '6' | '7' | '8' | '9'>('none')
+  const [year, setYear] = useState<SchoolYearChoice>('none')
   const [sensorMode, setSensorMode] = useState<SensorMode>('camera-voz')
   const { lang } = useLang()
 
@@ -173,7 +183,7 @@ export function OperatorSetup({ onStart }: { onStart: (setup: Setup) => void }) 
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    onStart({ context, ageBand, age: ageBand === '6-9' && age !== 'none' ? Number(age) : null, schoolYear: null, sensorMode })
+    onStart({ context, ageBand, age: null, schoolYear: ageBand !== '18+' && year !== 'none' && year !== 'medio' ? Number(year) : null, sensorMode })
   }
 
   return (
@@ -219,27 +229,28 @@ export function OperatorSetup({ onStart }: { onStart: (setup: Setup) => void }) 
           <ChoiceGroup
             label={s.age}
             value={ageBand}
-            onChange={setAgeBand}
+            onChange={(band) => {
+              setAgeBand(band)
+              setYear('none')
+            }}
             options={[
-              { id: '6-9', label: '6–9', hint: s.age69Hint },
+              { id: '6-9', label: '8–9', hint: s.age69Hint },
               { id: '10-17', label: '10–17', hint: s.age1017Hint },
               { id: '18+', label: '18+', hint: s.age18Hint },
             ]}
           />
 
-          {ageBand === '6-9' && (
+          {ageBand !== '18+' && (
             <ChoiceGroup
-              label={s.exactAge}
-              description={s.exactAgeHint}
+              label={s.schoolYear}
+              description={s.schoolYearHint}
               layout="chips"
-              value={age}
-              onChange={setAge}
+              value={year}
+              onChange={setYear}
               options={[
-                { id: '6', label: '6' },
-                { id: '7', label: '7' },
-                { id: '8', label: '8' },
-                { id: '9', label: '9' },
-                { id: 'none', label: s.notGiven },
+                ...YEARS[ageBand].map((y) => ({ id: y, label: `${y}º` })),
+                ...(ageBand === '10-17' ? [{ id: 'medio' as const, label: s.secondary }] : []),
+                { id: 'none' as const, label: s.notGiven },
               ]}
             />
           )}
