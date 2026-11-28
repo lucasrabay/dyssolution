@@ -12,13 +12,13 @@ Tudo roda **dentro do aparelho**. O vídeo nunca sai do navegador e nunca é gra
 
 ## Passo a passo
 
-1. **Configuração.** O adulto responsável (professor, familiar ou profissional de saúde) escolhe o contexto (escola, clínica ou autoavaliação), a faixa de idade e os sensores: câmera e voz, só voz ou só toque.
+1. **Configuração.** O adulto responsável (professor, familiar ou profissional de saúde) escolhe o contexto (escola, clínica ou autoavaliação), a idade, o ano escolar e os sensores: câmera e voz, só câmera ou só voz.
 2. **Verificação do aparelho.** A ferramenta confere a câmera, a luz e o microfone e dá dicas simples, como "chegue um pouco mais perto da luz".
-3. **Calibração do olhar.** A pessoa segue pontos na tela, como num joguinho, e a câmera aprende para onde ela está olhando.
-4. **Tarefas curtas.** Consciência fonológica, nomeação rápida e "essa palavra existe?", com instruções faladas e uma ação por tela.
-5. **Leitura.** Três textos curtos em voz alta e um texto em silêncio, num formato fixo e confortável. Durante a tarefa, quem lê não vê tempo, erros nem notas.
+3. **Calibração do olhar.** A pessoa olha para pontos na tela e a câmera aprende para onde ela está olhando.
+4. **Leitura em voz alta.** Textos curtos, escolhidos pelo ano escolar, num formato fixo e confortável, com uma pergunta depois de cada texto. Durante a leitura, quem lê não vê tempo, erros nem notas.
+5. **Leitura silenciosa.** Mais um texto, agora lido em silêncio, acompanhado só pelo olhar.
 6. **Fim.** A pessoa recebe um "Parabéns, você terminou!".
-7. **Resultado.** O adulto vê o tempo por linha, os retornos do olhar e a qualidade da medida. Também pode rever a leitura linha por linha e baixar um relatório para levar ao profissional.
+7. **Resultado.** O adulto vê o tempo total, o tempo por linha, os retornos do olhar e a qualidade da medida. Também pode rever a leitura linha por linha e baixar um relatório em PDF, gerado no próprio aparelho, para levar ao profissional.
 
 ## Como instalar
 
