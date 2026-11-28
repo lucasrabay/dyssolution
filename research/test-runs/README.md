@@ -42,6 +42,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T12](#t12--screen-width-estimate-vitor-pr-34) | 11-28 | automated | Screen width estimated, not assumed | e2e fail: record carries the estimate |
 | [T13](#t13--new-logo-in-the-app-favicon-and-pdf) | 11-28 | automated | New D mark in app, favicon, PDF | Pass, all 4 directions |
 | [T14](#t14--keep-still-and-glasses-notes-vitor) | 11-28 | automated | Keep-still and glasses notes on the camera check | Pass |
+| [T15](#t15--the-start-dot-only-at-the-start-of-a-text-lucas) | 11-28 | simulated reader | Start dot on continued screens | Pass: 5 dots in 12 screens, was 12 |
 
 ---
 
@@ -197,6 +198,16 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 - **Kind:** automated (headless Chrome, fake camera and microphone)
 - **Outcome:** both notes show on the camera check, real and `?sim=1`, only when the camera is used. `npm run check` 540 tests; CI check and e2e pass.
 - **Problems:** none found. Still to see with a real reader: whether "fique parado" holds through a whole session, and how often readers take their glasses off.
+
+### T15 · The start dot only at the start of a text (Lucas)
+- **Date / build:** 2026-11-28 · PR #37
+- **Kind:** simulated reader, headless Chromium, production build, `?sim=1`, 3º ano
+- **What we did:** walked the whole flow with Enter and recorded, for each reading screen, whether the dot on the first word was shown
+- **Outcome:** 12 reading screens, the dot on 5 of them: the warm-up and the first screen of each of the four texts. Before, it was on all 12 (and on all 36 for an adult). The flow reached the result with no page errors.
+- **Problems:**
+  - testers reported the sessions as too long, which is what prompted this. The adult set is 36 screens and about 960 words; before #20 it was 5 screens. → a short session for testers, T16
+  - a screen that continues a text now starts with the eyes at the end of the screen before. Its reading allows one second for them to arrive; not yet tried with a real reader.
+  - with no dot between screens, a second press of Enter would end the next screen unread. → Enter is ignored for the first 0.8 s of a screen (same PR).
 
 ---
 

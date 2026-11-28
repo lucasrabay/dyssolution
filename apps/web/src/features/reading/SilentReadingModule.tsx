@@ -124,6 +124,7 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
           voice={null}
           broadcaster={broadcaster}
           meta={meta(phase.screen)}
+          continuation={phase.screen > 0}
           onFinish={onFinish(phase.screen)}
           onUnmeasurable={(reason) => setPhase({ k: 'unmeasurable', screen: phase.screen, reason })}
         />
