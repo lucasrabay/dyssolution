@@ -22,6 +22,7 @@ const pt = {
   langToggle: 'English',
   levelSection: 'Nível',
   voiceOnlyBanner: 'Resultado só com voz: as medidas do olhar ficaram de fora porque a câmera não mediu bem.',
+  voiceOnlyLinesBanner: 'Resultado sem as medidas do olhar: a calibração foi boa, mas o olhar só pôde ser atribuído a {pct}% das linhas lidas (mínimo {min}%). O resultado usa o tempo de leitura.',
   voiceOnlyUnavailable: 'Não há dados de voz e toque suficientes para um resultado sem a câmera. Refaça a avaliação.',
   backToInconclusive: 'Voltar ao resultado com câmera',
   reasonsTitle: 'Por quê',
@@ -143,6 +144,7 @@ const pt = {
   notMeasuredTitle: 'O que não foi medido',
   allMeasured: 'Todos os módulos foram medidos.',
   nm_calibration: 'Sem calibração do olhar: medidas do olhar (distância olhar–voz, leitura silenciosa) não avaliadas',
+  nm_gazeLeftOut: 'Medidas do olhar deixadas de fora (distância olhar–voz, leitura silenciosa)',
   nm_silentReading: 'Sem câmera: leitura silenciosa não avaliada',
   nm_phonology: 'Consciência fonológica não avaliada',
   nm_ran: 'Nomeação rápida não avaliada',
@@ -297,6 +299,7 @@ const en: Record<Key, string> = {
   langToggle: 'Português',
   levelSection: 'Level',
   voiceOnlyBanner: 'Voice only: gaze measures were left out because the camera did not measure well.',
+  voiceOnlyLinesBanner: 'Result without the gaze measures: the calibration was good, but gaze could be placed on only {pct}% of the lines read (minimum {min}%). The result uses reading time.',
   voiceOnlyUnavailable: 'There is not enough voice and touch data for a result without the camera. Please run it again.',
   backToInconclusive: 'Back to the camera result',
   reasonsTitle: 'Why',
@@ -418,6 +421,7 @@ const en: Record<Key, string> = {
   notMeasuredTitle: 'What was not measured',
   allMeasured: 'Every module was measured.',
   nm_calibration: 'No gaze calibration: gaze measures (eye–voice span, silent reading) not assessed',
+  nm_gazeLeftOut: 'Gaze measures left out (eye–voice span, silent reading)',
   nm_silentReading: 'No camera: silent reading not assessed',
   nm_phonology: 'Phonological awareness not assessed',
   nm_ran: 'Rapid naming not assessed',
@@ -559,6 +563,7 @@ const endPt = {
   lead: 'Você leu, ouviu e respondeu tudo. Muito obrigado!',
   callAdult: 'Agora chame o adulto que está com você.',
   adultButton: 'Sou o adulto: continuar',
+  adultHold: 'Adulto: segure o botão por um segundo.',
 }
 export const useEndStrings = defineStrings('results.end', {
   pt: endPt,
@@ -567,6 +572,7 @@ export const useEndStrings = defineStrings('results.end', {
     lead: 'You read, listened and answered everything. Thank you!',
     callAdult: 'Now call the adult who is with you.',
     adultButton: 'I am the adult: continue',
+    adultHold: 'Adult: hold the button down for a second.',
   } satisfies Record<keyof typeof endPt, string>,
 })
 

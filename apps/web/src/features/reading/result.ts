@@ -2,7 +2,7 @@
 // the result feature reads. Pure, so it is tested without a browser.
 
 import { wordsPerMinute as wordsPerMinuteOf, type GazeFailure, type ReadingRecord, type VoiceFailure } from '@dyssolution/gaze'
-import type { ReadingTextResult } from '../assessment/types.ts'
+import type { ReadingTextResult, LineShare } from '../assessment/types.ts'
 import {
   buildWordMap,
   eyeVoiceSpanMs,
@@ -180,6 +180,16 @@ export function mergeReadings(textId: string, records: readonly ReadingRecord[])
  * counts as lines with no time; only a text with no measured screen is 0.
  */
 export function assignableLinePct(screens: readonly Pick<ReadingTextResult, 'session' | 'lineCount'>[]): number | null {
+  const share = lineShare(screens)
+  return share === null || share.lines === 0 ? null : Math.round((100 * share.timed) / share.lines)
+}
+
+/**
+ * The lines of these screens, and how many of them the gaze put a time on
+ * (as in assignableLinePct). Counts, so screens of several texts and steps can
+ * be pooled (results/scoring.ts, sessionLinePct). Null without a session.
+ */
+export function lineShare(screens: readonly Pick<ReadingTextResult, 'session' | 'lineCount'>[]): LineShare | null {
   if (screens.every((s) => s.session === null)) return null
   let lines = 0
   let timed = 0
@@ -188,7 +198,7 @@ export function assignableLinePct(screens: readonly Pick<ReadingTextResult, 'ses
     lines += Math.max(s.lineCount, dwell.length)
     timed += dwell.filter((ms) => ms !== null && ms > 0).length
   }
-  return lines === 0 ? null : Math.round((100 * timed) / lines)
+  return { lines, timed }
 }
 
 /** Lines the replay marks "não atribuível": no time could be put on them. */

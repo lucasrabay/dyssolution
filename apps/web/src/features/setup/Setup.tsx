@@ -14,7 +14,7 @@ import './setup.css'
 const useS = defineStrings('setup', {
   pt: {
     title: 'Nova avaliação',
-    lead: 'Configure antes de entregar o aparelho à pessoa avaliada. Leva cerca de 10 minutos.',
+    lead: 'Configure antes de entregar o aparelho à pessoa avaliada. O tempo estimado aparece ao lado.',
     context: 'Onde',
     clinica: 'Clínica',
     clinicaHint: 'Linguagem profissional e encaminhamento sugerido',
@@ -61,6 +61,8 @@ const useS = defineStrings('setup', {
     privacyTitle: 'Processado neste aparelho',
     privacyBody: 'O vídeo e o olhar bruto nunca saem do aparelho nem são gravados. Funciona sem internet.',
     start: 'Começar avaliação',
+    shortStart: 'Sessão curta de teste',
+    shortHint: 'Para testar o aplicativo: um texto em voz alta e um em silêncio, só as primeiras telas. Não vale como resultado.',
     consentTitle: 'Consentimento',
     consentLead: 'Antes de qualquer avaliação real, esta etapa registra o consentimento do responsável e o assentimento da criança ou do adolescente.',
     consentReserved: 'Etapa reservada',
@@ -76,7 +78,7 @@ const useS = defineStrings('setup', {
   },
   en: {
     title: 'New assessment',
-    lead: 'Set up before handing the device to the person being assessed. It takes about 10 minutes.',
+    lead: 'Set up before handing the device to the person being assessed. The estimated time is shown alongside.',
     context: 'Where',
     clinica: 'Clinic',
     clinicaHint: 'Professional wording and a suggested referral',
@@ -123,6 +125,8 @@ const useS = defineStrings('setup', {
     privacyTitle: 'Processed on this device',
     privacyBody: 'Video and raw gaze never leave the device and are never recorded. Works offline.',
     start: 'Start assessment',
+    shortStart: 'Short test session',
+    shortHint: 'For trying the app out: one text aloud and one silent, the first screens only. It does not count as a result.',
     consentTitle: 'Consent',
     consentLead: 'Before any real assessment, this step records the guardian’s consent and the child’s or teenager’s assent.',
     consentReserved: 'Reserved step',
@@ -205,6 +209,16 @@ export function OperatorSetup({ onStart }: { onStart: (setup: Setup) => void }) 
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
+    start(false)
+  }
+  // The short session is `?short=1` (texts/short.ts), read by the reading steps
+  // and the result. Each button sets or clears it, so a session is always the one
+  // its button says, whatever the address was.
+  const start = (short: boolean) => {
+    const url = new URL(window.location.href)
+    if (short) url.searchParams.set('short', '1')
+    else url.searchParams.delete('short')
+    window.history.replaceState(window.history.state, '', url)
     onStart({ context, ageBand, age: null, schoolYear: ageBand !== '18+' && year !== 'none' && year !== 'medio' ? Number(year) : null, sensorMode })
   }
 
@@ -318,6 +332,12 @@ export function OperatorSetup({ onStart }: { onStart: (setup: Setup) => void }) 
             <Button type="submit" size="lg" iconAfter="arrowRight" className="setup-start">
               {s.start}
             </Button>
+            <div className="setup-short">
+              <Button type="button" variant="secondary" className="setup-short-btn" onClick={() => start(true)}>
+                {s.shortStart}
+              </Button>
+              <p className="setup-short-hint">{s.shortHint}</p>
+            </div>
           </div>
         </aside>
       </form>

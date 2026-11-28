@@ -36,6 +36,31 @@ function read(o: ReadOptions): { t: number; x: number }[] {
   return points
 }
 
+/**
+ * A screen that continues a text, with no start dot: the eyes rest at the end
+ * of the screen before (right) for `restMs`, move to the first word, then read.
+ */
+function continued(restMs: number, o: ReadOptions): { t: number; x: number }[] {
+  const rest: { t: number; x: number }[] = []
+  for (let t = 0; t < restMs; t += 1000 / 30) rest.push({ t, x: RIGHT })
+  return [...rest, ...read(o).map((p) => ({ t: p.t + restMs, x: p.x }))]
+}
+
+describe('a screen that continues a text, with no start dot', () => {
+  it('does not take the eyes arriving from the screen before for a line change, however late they arrive', () => {
+    for (const restMs of [200, 700, 1500]) {
+      expect(detectReturnSweeps(continued(restMs, { lines: 5, lineMs: 1200 }), PARAMS), `rest ${restMs} ms`).toHaveLength(4)
+    }
+  })
+
+  it('counts a fast reader\'s first line change, though it comes within a second', () => {
+    // An adult reading a 3º ano screen in silence: about 0.8 s a line.
+    for (const seed of [1, 2, 3, 4, 5]) {
+      expect(detectReturnSweeps(continued(250, { lines: 5, lineMs: 800, noisePx: 30, seed }), PARAMS)).toHaveLength(4)
+    }
+  })
+})
+
 describe('detectReturnSweeps', () => {
   it('finds one sweep per line change, at the time of the change', () => {
     const sweeps = detectReturnSweeps(read({ lines: 6, lineMs: 2000 }), PARAMS)
@@ -79,7 +104,8 @@ describe('detectReturnSweeps', () => {
     const travel = Array.from({ length: 9 }, (_, i) => ({ t: i * 33.3, x: i < 5 ? 1200 : LEFT }))
     const reading = read({ lines: 3, lineMs: 2000 }).map((p) => ({ t: p.t + 300, x: p.x }))
     expect(detectReturnSweeps([...travel, ...reading], PARAMS)).toHaveLength(2)
-    expect(detectReturnSweeps([...travel, ...reading], { ...PARAMS, startGraceMs: 0 })).toHaveLength(3)
+    // Without the grace too: the gaze had not yet moved right along line 1.
+    expect(detectReturnSweeps([...travel, ...reading], { ...PARAMS, startGraceMs: 0 })).toHaveLength(2)
   })
 
   it('counts a sweep that bounces only once', () => {

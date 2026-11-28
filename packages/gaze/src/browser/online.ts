@@ -3,6 +3,7 @@
 // analyzeRecording on the whole recording; these only follow it in real time.
 
 import { OneEuroFilter, type OneEuroParams } from '../analysis/oneEuro.ts'
+import { FIRST_SWEEP_PROGRESS } from '../analysis/sweeps.ts'
 
 export interface OnlineSweepParams {
   /** Leftward movement that counts as a return sweep, px. */
@@ -21,14 +22,17 @@ const MEDIAN_SAMPLES = 5
 /**
  * Counts return sweeps as the samples arrive, the same rule as
  * detectReturnSweeps in a causal form: a drop of at least `minDropPx` from the
- * highest x of the last `windowMs`. The line is the number of sweeps so far;
+ * highest x of the last `windowMs`, the first one only once the gaze has
+ * moved right along line 1 (FIRST_SWEEP_PROGRESS). The line is the number of sweeps so far;
  * past the last line it is null (the eyes have left the text).
  */
 export class OnlineSweepCounter {
   readonly params: OnlineSweepParams
   private fx: OneEuroFilter
   private recentX: number[] = []
-  private window: { t: number; x: number }[] = []
+  /** `lowest`: the leftmost x up to that sample, from the first one. */
+  private window: { t: number; x: number; lowest: number }[] = []
+  private lowest = Infinity
   private t0: number | null = null
   private lastSweepT = -Infinity
   private lastT = -Infinity
@@ -51,7 +55,8 @@ export class OnlineSweepCounter {
     const sorted = [...this.recentX].sort((a, b) => a - b)
     const xm = sorted[Math.floor(sorted.length / 2)]
 
-    this.window.push({ t, x: xm })
+    this.lowest = Math.min(this.lowest, xm)
+    this.window.push({ t, x: xm, lowest: this.lowest })
     while (this.window.length > 0 && t - this.window[0].t > p.windowMs) this.window.shift()
     let high = this.window[0]
     for (const s of this.window) if (s.x >= high.x) high = s
@@ -59,11 +64,12 @@ export class OnlineSweepCounter {
       p.minDropPx > 0 &&
       high.x - xm >= p.minDropPx &&
       high.t - this.t0 >= p.startGraceMs &&
-      high.t - this.lastSweepT >= p.minIntervalMs
+      high.t - this.lastSweepT >= p.minIntervalMs &&
+      (this.sweeps > 0 || high.x - high.lowest >= FIRST_SWEEP_PROGRESS * p.minDropPx)
     ) {
       this.sweeps += 1
       this.lastSweepT = high.t
-      this.window = [{ t, x: xm }]
+      this.window = [{ t, x: xm, lowest: this.lowest }]
     }
     return this.line()
   }

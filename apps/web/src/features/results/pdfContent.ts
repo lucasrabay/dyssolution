@@ -9,7 +9,8 @@ import type { AssessmentRecord, ModuleId } from '../assessment/types.ts'
 import { contextLabel, dateLabel, flagText, inUnit, modeLabel, num, participantLine, seconds } from './format.ts'
 import { INDICATOR_IDS, measuredIndicators, outcomeOf } from './outcome.ts'
 import { qualityValue, reasonText } from './parts.ts'
-import type { Scored } from './scoring.ts'
+import { QUALITY } from './references.ts'
+import { sessionLinePct, voiceOnlyByDefault, type Scored } from './scoring.ts'
 import type { ResultStrings } from './strings.ts'
 
 export type Block =
@@ -61,6 +62,14 @@ export function reportContent(
 
   // Result.
   blocks.push({ kind: 'heading', text: t.rpResult })
+  if (scored.gazeIgnored) {
+    const pct = sessionLinePct(record)
+    blocks.push({
+      kind: 'para',
+      text: voiceOnlyByDefault(record) ? fill(t.voiceOnlyLinesBanner, { pct: Math.round(pct ?? 0), min: QUALITY.linesMinPct }) : t.voiceOnlyBanner,
+      tone: 'muted',
+    })
+  }
   const measured = measuredIndicators(scored)
   if (o.kind === 'unmeasurable') {
     blocks.push({ kind: 'para', text: c.unmeasurableHeadline, tone: 'lead' })
@@ -68,7 +77,6 @@ export function reportContent(
     blocks.push({ kind: 'para', text: t.retryTips })
   } else if (o.kind === 'none') {
     blocks.push({ kind: 'para', text: c.noneHeadline, tone: 'lead' })
-    blocks.push({ kind: 'para', text: c.noneSub })
     blocks.push({ kind: 'para', text: fill(t.rpIndicatorsLead, { n: measured.length, found: 0 }), tone: 'muted' })
   } else {
     blocks.push({ kind: 'para', text: c.indicatorsHeadline, tone: 'lead' })
@@ -165,7 +173,13 @@ export function reportContent(
       q.items.map((i) => `${t[`q_${i.key}`]}: ${qualityValue(i, t, lang)}`).join(' · ') + (q.provenance === 'simulado' ? ' · simulado (demo)' : ''),
     ]),
     note: `${t.rpNotMeasured}: ${
-      scored.notMeasured.length ? scored.notMeasured.map((n) => t[`nm_${n.module as Exclude<ModuleId, 'environment'>}`]).join('; ') : t.none
+      scored.notMeasured.length
+        ? [
+            // Gaze left out by choice or by the line share: one plain line, not "no calibration" / "no camera".
+            ...(scored.notMeasured.some((n) => n.reason === 'quality') ? [t.nm_gazeLeftOut] : []),
+            ...scored.notMeasured.filter((n) => n.reason !== 'quality').map((n) => t[`nm_${n.module as Exclude<ModuleId, 'environment'>}`]),
+          ].join('; ')
+        : t.none
     }`,
   })
 
