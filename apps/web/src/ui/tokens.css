@@ -1,0 +1,36 @@
+/* Design tokens. A brand direction overrides these under [data-brand="…"]
+   (files in ./brands/). Components use only these variables. */
+
+:root {
+  --color-bg: #fbfaf7;
+  --color-surface: #ffffff;
+  --color-text: #1b1f24;
+  --color-muted: #5b636e;
+  --color-line: #dfe2e6;
+  --color-accent: #1f5f7a;
+  --color-accent-contrast: #ffffff;
+  --color-accent-soft: #e3eef2;
+  --color-level-low: #3c7a5a;
+  --color-level-elevated: #b06d1e;
+  --color-level-inconclusive: #6b7280;
+  --color-reading-bg: #fffdf6;
+  --color-gaze: rgb(31 95 122 / 0.18);
+  --color-voice: #1f5f7a;
+
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--font-ui);
+  --font-reading: Verdana, 'DejaVu Sans', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 40px;
+  --space-6: 64px;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 16px rgb(0 0 0 / 0.05);
+  --touch: 56px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}

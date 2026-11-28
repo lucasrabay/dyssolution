@@ -29,3 +29,14 @@ A web app that follows a reader's eyes with the laptop webcam and reports readin
 The measurement prototype is `dysdetect` (`../dysdetect` on the machine this was set up on, github.com/lucasrabay/dysdetect). The analysis library here was copied from it; the camera, frame clock, estimators and session screens are still there and are ported by the core pair. `docs/decisions/0003-what-came-from-dysdetect.md` lists what moved, and `research/findings/prototype-sessions.md` says what the real sessions showed.
 
 The open work is in the GitHub issues, labelled `core`, `product`, `research` and `contract`.
+
+## What the literature says (for core work)
+
+Numbers and sources: `research/evidence.md` (from an 88-round literature review; literature only until a file in `research/findings/` says what it changes).
+
+- Plan for 15–22 samples/s and 2–4° error, vertical worse than horizontal. Report quality as accuracy and precision in degrees, never "% samples received" (a webcam keeps emitting without eyes).
+- Measures that survive webcam quality: total reading time, time per line, fixation count, mean fixation duration. Do not build on saccade amplitude, first-fixation duration, per-word measures or fine regressions.
+- Show total reading time next to every gaze measure: in the best-known lab dataset time alone nearly matched the full gaze model (95.67% vs 96.6%).
+- Reading layout: one fixed layout, ordinary large font (24pt+), 3–5 lines per screen, wide line gap, white or cream background. No colored overlays or "dyslexia fonts".
+- Webcam error is larger with darker skin and with glasses: stratify calibration error.
+- Any model: split by person, tune inside the folds, permutation test, bootstrap intervals.
