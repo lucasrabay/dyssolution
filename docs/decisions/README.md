@@ -32,5 +32,6 @@ What gets easier, what gets harder, and what would make us revisit it.
 | [0002](0002-two-estimators-and-the-licence.md) | Carry both estimators, pick one per session, and what that does to the licence |
 | [0003](0003-what-came-from-dysdetect.md) | What was copied from the prototype |
 | [0004](0004-session-contract-v1.md) | Version 1 of the session contract, and audio |
+| [0005](0005-what-decides-a-gaze-result.md) | What decides whether a reading gets a gaze result: the exit sweep, the calibration gate, 20 samples per second, 13 targets (proposed) |
 | [0006](0006-three-age-bands.md) | Three age bands, each with its own texts and its own yardstick (proposed) |
 | [0007](0007-dyslexia-screening-prototype.md) | Present the product as a dyslexia screening prototype, settling the claims conflict (proposed) |

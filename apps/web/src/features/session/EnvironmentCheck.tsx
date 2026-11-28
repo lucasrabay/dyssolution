@@ -2,10 +2,10 @@
 // oval (in memory only), light level, framing and distance from the face box
 // the estimator reports, its effective frame rate, and a microphone level meter.
 
+import { QUALITY_LIMITS } from '@dyssolution/gaze'
 import {
   assessFraming,
   assessLight,
-  MIN_EFFECTIVE_HZ,
   type FaceBox,
   type Framing,
   type LightVerdict,
@@ -170,7 +170,9 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback, onUseCamer
   const centered = live.framing?.centered ?? false
   const distOk = live.framing?.distance === 'ok'
   const lightOk = live.light === 'ok'
-  const hzOk = live.hz !== null && live.hz >= MIN_EFFECTIVE_HZ
+  // The limit a reading is held to at the end: below it gaze gives no result,
+  // so it is better said here, before anyone reads.
+  const hzOk = live.hz !== null && live.hz >= QUALITY_LIMITS.minSamplesPerSecond
   const micOk = !needsMic || (mic === 'running' && live.micHeard)
   const ready = needsCamera ? camOk && centered && distOk && lightOk && hzOk && micOk : micOk
 

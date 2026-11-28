@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { ReadingTextResult, TextGazeRecord } from '../assessment/types.ts'
-import { CONTRACT_VERSION } from '@dyssolution/gaze'
-import { assignableLinePct, mergeScreenResults, textResult, unassignableLines } from './result.ts'
+import type { GazeMeasures, ReadingRecord } from '@dyssolution/gaze'
+import type { ReadingTextResult } from '../assessment/types.ts'
+import { assignableLinePct, mergeReadings, mergeScreenResults, textResult, unassignableLines } from './result.ts'
 import { buildPrerecorded, isPrerecorded, syntheticLayout } from './prerecorded.ts'
 import type { ReadingTrace } from './timeline.ts'
 
@@ -15,13 +15,22 @@ const trace = (over: Partial<ReadingTrace> = {}): ReadingTrace => ({
   ...over,
 })
 
-const session = (over: Partial<TextGazeRecord['measures']> = {}): TextGazeRecord => ({
-  contractVersion: CONTRACT_VERSION, textId: 't1', startedAt: '2026-11-28T00:00:00.000Z', readingMs: 5500,
-  quality: { estimator: 'mediapipe', samplesPerSecond: 30, validSamplePct: 98, accuracyDeg: 2, correctLinePct: 95, lineChangesDetected: 1, lineChangesExpected: 1 },
-  measures: {
-    fixationCount: 20, meanFixationMs: 250, medianFixationMs: 240, forwardCount: 14, regressionCount: 2, returnSweepCount: 1,
-    otherCount: 2, unassignedFixations: 5, dwellPerLineMs: [2600, 2100], ...over,
+/** The session's record of a reading whose gaze was measured (session contract v1). */
+const session = (over: Partial<GazeMeasures> = {}): ReadingRecord => ({
+  textId: 't1', mode: 'aloud', wordCount: 4, readingMs: 5500, wordsPerMinute: 44,
+  gaze: {
+    status: 'measured',
+    measures: { fixationCount: 20, meanFixationMs: 250, lineDwellMs: [2600, 2100], meanLineStartFixationMs: 300, regressionCount: 2, ...over },
   },
+  gazeQuality: { samplesPerSecond: 30, validSamplePct: 98, accuracyDeg: 2, lineChangesDetected: 1, lineChangesExpected: 1 },
+  voice: { status: 'measured', measures: { speechMs: 3000, wordsPerMinute: 80 } },
+})
+
+/** The same reading with a gaze that could not be measured: reasons, no numbers. */
+const unmeasured = (): ReadingRecord => ({
+  ...session(),
+  gaze: { status: 'not-measurable', reasons: ['line-count-mismatch'] },
+  gazeQuality: { samplesPerSecond: 30, validSamplePct: 98, accuracyDeg: 2, lineChangesDetected: 3, lineChangesExpected: 1 },
 })
 
 describe('textResult', () => {
@@ -52,12 +61,13 @@ describe('textResult', () => {
 })
 
 describe('assignableLinePct and unassignable lines', () => {
-  it('is the share of fixations put on a line', () => {
-    expect(assignableLinePct(session(), 2)).toBe(75)
+  it('is the share of lines the gaze put a time on', () => {
+    expect(assignableLinePct(session(), 2)).toBe(100)
+    expect(assignableLinePct(session({ lineDwellMs: [2600, null] }), 2)).toBe(50)
+    expect(assignableLinePct(session({ lineDwellMs: [2600, null, 900, 0] }), 4)).toBe(50)
   })
-  it('falls back to lines with dwell time when there are no fixations', () => {
-    expect(assignableLinePct(session({ fixationCount: 0, unassignedFixations: 0, dwellPerLineMs: [100, 0] }), 2)).toBe(50)
-    expect(assignableLinePct(session({ fixationCount: 0, unassignedFixations: 0, dwellPerLineMs: [0, 0] }), 2)).toBeNull()
+  it('is zero when the gaze could not be measured, and unknown without a session', () => {
+    expect(assignableLinePct(unmeasured(), 2)).toBe(0)
     expect(assignableLinePct(null, 2)).toBeNull()
   })
   it('marks lines with no time', () => {
@@ -79,13 +89,16 @@ describe('pre-recorded session', () => {
       const times = t.gaze!.map((g) => g.t)
       expect(times).toEqual([...times].sort((a, b) => a - b))
       for (let k = 1; k < t.voice!.length; k++) expect(t.voice![k].startMs).toBeGreaterThanOrEqual(t.voice![k - 1].endMs)
-      const r = textResult({ trace: t, session: s, sessionLineTimes: s.measures.dwellPerLineMs })
+      // The simulated reading passes the same limits a real one is held to.
+      if (s.gaze.status !== 'measured') throw new Error(`not measurable: ${s.gaze.reasons.join(', ')}`)
+      const r = textResult({ trace: t, session: s, sessionLineTimes: s.gaze.measures.lineDwellMs })
       expect(r.eyeVoiceSpanMs).toBeGreaterThan(300)
       expect(r.eyeVoiceSpanMs).toBeLessThan(2000)
       expect(r.wcpm).toBeGreaterThan(20)
       expect(r.wcpm).toBeLessThan(120)
       // The real pipeline on the synthetic samples finds the line changes.
-      expect(s.quality.lineChangesDetected).toBe(t.lines.length - 1)
+      expect(s.gazeQuality.lineChangesDetected).toBe(t.lines.length - 1)
+      expect(s.voice?.status).toBe('measured')
     })
   }
   it('lays text out by characters', () => {
@@ -130,15 +143,35 @@ describe('mergeScreenResults', () => {
     expect(r.session).toBeNull()
   })
 
-  it('joins the gaze sessions: counts and dwell add up, the median fixation is dropped', () => {
-    const r = mergeScreenResults('t', [part(), part({ session: session({ fixationCount: 10, meanFixationMs: 400, dwellPerLineMs: [900] }) })])
-    const m = r.session!.measures
-    expect(r.session!.textId).toBe('t')
-    expect(m.fixationCount).toBe(30)
-    expect(m.meanFixationMs).toBeCloseTo(300)
-    expect(m.medianFixationMs).toBeNull()
-    expect(m.dwellPerLineMs).toEqual([2600, 2100, 900])
-    expect(r.session!.quality.lineChangesExpected).toBe(2)
+  it('joins the session records: the clock, counts and time per line add up', () => {
+    const r = mergeScreenResults('t', [part(), part({ session: session({ fixationCount: 10, meanFixationMs: 400, lineDwellMs: [900] }) })])
+    const s = r.session!
+    expect(s.textId).toBe('t')
+    expect(s.wordCount).toBe(8)
+    expect(s.readingMs).toBe(11_000)
+    expect(s.gazeQuality.lineChangesExpected).toBe(2)
+    if (s.gaze.status !== 'measured') throw new Error('expected measures')
+    expect(s.gaze.measures.fixationCount).toBe(30)
+    expect(s.gaze.measures.meanFixationMs).toBeCloseTo(300)
+    expect(s.gaze.measures.lineDwellMs).toEqual([2600, 2100, 900])
+    // Voice: 8 words over the 6 s spoken on the two screens.
+    expect(s.voice).toEqual({ status: 'measured', measures: { speechMs: 6000, wordsPerMinute: 80 } })
+  })
+
+  it('gives a text no gaze numbers as soon as one of its screens could not be measured', () => {
+    const merged = mergeReadings('t', [session(), unmeasured()])
+    expect(merged.gaze).toEqual({ status: 'not-measurable', reasons: ['line-count-mismatch'] })
+    // What is known whatever the gaze did is still there.
+    expect(merged.readingMs).toBe(11_000)
+    expect(merged.gazeQuality.lineChangesDetected).toBe(4)
+    expect(merged.voice?.status).toBe('measured')
+  })
+
+  it('reports a silent text as silent, and a text with a screen without voice as without voice', () => {
+    const silent = { ...session(), mode: 'silent' as const, voice: null }
+    expect(mergeReadings('t', [silent, silent]).voice).toBeNull()
+    const noMic = { ...session(), voice: { status: 'not-measurable' as const, reasons: ['no-microphone' as const] } }
+    expect(mergeReadings('t', [session(), noMic]).voice).toEqual({ status: 'not-measurable', reasons: ['no-microphone'] })
   })
 
   it('returns a single screen as it is, under the text id', () => {

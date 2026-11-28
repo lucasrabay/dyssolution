@@ -419,8 +419,8 @@ export function moduleQuality(record: AssessmentRecord, gaze: boolean): ModuleQu
     const items: QualityItem[] = [item('voiceTexts', voiced, voiced >= 3 ? 'ok' : voiced >= 1 ? 'atencao' : 'falhou', o.texts.length)]
     const sessions = o.texts.map((t) => t.session).filter((s) => s !== null)
     if (gaze && sessions.length) {
-      const hz = median(sessions.map((s) => s.quality.samplesPerSecond))
-      const deg = median(sessions.filter((s) => s.quality.accuracyDeg !== null).map((s) => s.quality.accuracyDeg as number))
+      const hz = median(sessions.map((s) => s.gazeQuality.samplesPerSecond))
+      const deg = median(sessions.filter((s) => s.gazeQuality.accuracyDeg !== null).map((s) => s.gazeQuality.accuracyDeg as number))
       items.push(item('hz', hz, hzStatus(hz)), item('accuracyDeg', deg, degStatus(deg)))
     }
     push('oralReading', o.provenance, items)
@@ -428,7 +428,7 @@ export function moduleQuality(record: AssessmentRecord, gaze: boolean): ModuleQu
   if (m.silentReading && gaze) {
     const s = m.silentReading
     const items: QualityItem[] = [item('linesPct', s.assignableLinePct, pctStatus(s.assignableLinePct))]
-    const q = s.text.session?.quality
+    const q = s.text.session?.gazeQuality
     if (q) {
       items.push(
         item('hz', q.samplesPerSecond, hzStatus(q.samplesPerSecond)),
@@ -555,11 +555,13 @@ export function scoreRecord(record: AssessmentRecord, options: ScoreOptions = {}
   let gazeSummary: GazeSummary | null = null
   if (gazeReliable && m.silentReading && m.silentReading.text.readingMs > 0) {
     const s = m.silentReading.text.session
+    // The gaze numbers exist only when the session could measure them.
+    const measured = s?.gaze.status === 'measured' ? s.gaze.measures : null
     gazeSummary = {
       readingMs: m.silentReading.text.readingMs,
-      fixationCount: s?.measures.fixationCount ?? null,
-      meanFixationMs: s?.measures.meanFixationMs ?? null,
-      returnSweeps: s?.measures.returnSweepCount ?? null,
+      fixationCount: measured?.fixationCount ?? null,
+      meanFixationMs: measured?.meanFixationMs ?? null,
+      returnSweeps: s?.gazeQuality.lineChangesDetected ?? null,
       assignableLinePct: m.silentReading.assignableLinePct,
     }
   }

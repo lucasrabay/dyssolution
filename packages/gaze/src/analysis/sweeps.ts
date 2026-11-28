@@ -91,6 +91,52 @@ export function detectReturnSweeps(points: readonly { t: number; x: number }[], 
   return sweeps
 }
 
+export interface ExitSweepParams {
+  /** One sweep too many counts as the eyes leaving only when it starts this close to the end. 0 turns it off. */
+  endGraceMs: number
+  /** The detector's threshold; reading on after the sweep is judged against half of it. */
+  minDropPx: number
+}
+
+/** Horizontal ground covered by a set of gaze points, ignoring the outer tenth on each side (noise). */
+function travelPx(xs: readonly number[]): number {
+  if (xs.length < 5) return 0
+  const sorted = [...xs].sort((a, b) => a - b)
+  const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]
+  return at(0.9) - at(0.1)
+}
+
+/**
+ * Sets apart the sweep the eyes make when they leave the text at the end.
+ *
+ * A reader who has finished looks away, for the key or for whoever is beside
+ * them, and from the end of the last line that is a large leftward movement
+ * like any return sweep. It is recognised only when nothing else explains it:
+ * every line change the text has was found and there is exactly one sweep
+ * more; it starts within `endGraceMs` of the end; and no line is read after
+ * it, that is, the gaze does not go on to cover ground to the right.
+ *
+ * The last condition is what keeps a miscount a miscount. A long regression
+ * counted as a sweep earlier on also gives one sweep too many, and then the
+ * last sweep is the real change to the last line: the line is read after it,
+ * so it stays, and the count stays wrong for all to see.
+ */
+export function dropExitSweep(
+  sweeps: readonly ReturnSweep[],
+  lineChangesExpected: number,
+  points: readonly { t: number; x: number }[],
+  params: ExitSweepParams,
+): { sweeps: ReturnSweep[]; exitSweep: ReturnSweep | null } {
+  const kept = { sweeps: [...sweeps], exitSweep: null }
+  if (!(params.endGraceMs > 0) || sweeps.length !== lineChangesExpected + 1 || points.length === 0) return kept
+  const last = sweeps[sweeps.length - 1]
+  const endT = points[points.length - 1].t
+  if (last.tStart < endT - params.endGraceMs) return kept
+  const after = points.filter((p) => p.t > last.tEnd).map((p) => p.x)
+  if (travelPx(after) >= params.minDropPx / 2) return kept
+  return { sweeps: sweeps.slice(0, -1), exitSweep: last }
+}
+
 /** Typical width of a text line, the scale a return sweep is measured against. */
 export function typicalLineWidthPx(lines: readonly LineBox[]): number | null {
   return median(lines.map((line) => line.right - line.left))
