@@ -45,6 +45,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T15](#t15--the-start-dot-only-at-the-start-of-a-text-lucas) | 11-28 | simulated reader | Start dot on continued screens | Pass: 5 dots in 12 screens, was 12 |
 | [T16](#t16--short-session-for-trying-the-app-out-lucas) | 11-28 | simulated reader | `?short=1`: one text aloud, one silent | Pass: 7 screens for an adult, was 36 |
 | [T17](#t17--first-real-session-with-a-data-file) | 11-28 | manual, real reader | Full adult session, camera and voice | "Could not be measured", wrongly: 0% of lines shown for 72% |
+| [T18](#t18--usability-walk-at-two-screen-sizes) | 11-28 | automated | Whole flow captured at 1440×900 and 1366×768 | 13 findings; reading screen scrolls at 768 px |
 
 ---
 
@@ -245,6 +246,17 @@ Every test of the app goes here: automated runs, simulated readers, and people t
   - **Voice heard almost nothing:** `no-speech` on 24 of the 26 screens read aloud, so no reading speed aloud. The file cannot say whether the reader went quiet or the detector missed the speech. → open
   - **The quality table read "27 de 27" line changes** for the silent text: a screen with one too few and a screen with one too many cancel in the sum. → open
 
+### T18 · Usability walk at two screen sizes
+- **Date / build:** 2026-11-28 · main 02dd31d (before T15 to T17 above; numbered after them because they merged first)
+- **Kind:** automated (headless Chrome, `?sim=1`, fake camera and microphone, Enter only, first answer clicked)
+- **What we did:** walked setup → result twice, at 1440×900 and 1366×768, and captured all 20 screens. We then measured font sizes and checked what fits above the fold.
+- **Outcome:**
+  - **Timing and errors:** 141 s per walk; no page errors.
+  - **Font size:** smallest 13 px.
+  - **Above the fold at 1366×768:** "Começar avaliação" is visible on setup without scrolling.
+- **Problems:** see `docs/ux/usability-review.md`. The one that touches measurement: **at 1366×768 the reading page is 821 px tall** (the privacy badge under the stage), so it can scroll while the child reads. → open
+- **Files:** `T18-usability-walk/` (`driver.mjs` reruns it: start `npm run dev`, then `node driver.mjs <folder for the screenshots> 1366x768`)
+
 ---
 
 ## Open problems
@@ -256,7 +268,8 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | T05, T06 | Eye–voice span can't be judged with a looped fake microphone | Test with a team member reading aloud |
 | T04 | After a failed calibration, camera-only still offers "só com voz" | Offer redo, or end without gaze |
 | T04 | Camera-only measures one silent text, not three | Read the oral texts silently in that mode |
-| T02 | Questions and the hand-off screen need a click | Number the answers (keys 1–3)? |
+| T02, T18 | Questions and the hand-off screen need a click | Equal full-width answers with keys 1–3 (review #3) |
+| T18 | Reading page scrolls at 1366×768; operator buttons on the child's screens | `docs/ux/usability-review.md` #1, #2 |
 | T17 | One real session so far, an adult on a MacBook | More readers and computers: `?short=1` (T16) and send the data file; children only after CEP approval |
 | T17 | One screen off by a line change voids the gaze measures of its whole text | Keep the measured screens when joining, or shorter texts: a decision for both pairs |
 | T17 | Voice was `no-speech` on 24 of 26 screens read aloud | A team member reads aloud with the detector's level on screen; check the 400 words per voiced minute limit |
