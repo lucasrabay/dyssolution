@@ -33,6 +33,12 @@ export interface PipelineParams {
     minIntervalMs: number
     /** A sweep that starts this soon after the recording begins is the eyes travelling to the first word. */
     startGraceMs: number
+    /**
+     * One sweep too many, starting this close to the end of the recording and
+     * with no line read after it, is the eyes leaving the text to find the
+     * key (see dropExitSweep). 0 turns this off.
+     */
+    endGraceMs: number
   }
   /** 'height' assignment only. Return sweep: to the next line, leftward by at least this fraction of the line width. */
   returnSweepMinFraction: number
@@ -55,7 +61,11 @@ export const DEFAULT_PIPELINE: PipelineParams = {
   // first and last fixations sit inside it) and the estimate compresses it
   // further, so 0.55 already missed one. 0.45 is the middle of what worked.
   // Expect to revisit with more readers and equipment.
-  sweep: { minDropFraction: 0.45, windowMs: 300, minIntervalMs: 500, startGraceMs: 500 },
+  //
+  // endGraceMs rests on one real reading (session 3 of the prototype): the
+  // eyes left the last line about 2 s before the key press, and both estimators
+  // saw that as an eighth line change on a text with seven. Provisional.
+  sweep: { minDropFraction: 0.45, windowMs: 300, minIntervalMs: 500, startGraceMs: 500, endGraceMs: 2500 },
   returnSweepMinFraction: 0.4,
 }
 

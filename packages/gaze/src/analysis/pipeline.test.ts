@@ -202,7 +202,9 @@ describe('gaze height that cannot be trusted', () => {
     const lookingBack = { ...first, tStart: last.tEnd + 50, tEnd: last.tEnd + 650 }
     const samples = sampleScanpath([...plan.fixations, lookingBack], rng, { hz: 30, noisePx: 6, timeJitterMs: 2 })
     const analysis = analyzeRecording(samples, LAYOUT.lines, G, BY_SWEEPS)
-    expect(analysis.sweeps).toHaveLength(plan.returnSweeps + 1)
+    // That last movement is the eyes leaving the text, not a line change.
+    expect(analysis.sweeps).toHaveLength(plan.returnSweeps)
+    expect(analysis.exitSweep).not.toBeNull()
     expect(analysis.fixations[analysis.fixations.length - 1].line).toBeNull()
     expect(analysis.metrics.unassignedFixations).toBeGreaterThanOrEqual(1)
     expect(analysis.metrics.returnSweepCount).toBe(plan.returnSweeps)
@@ -272,6 +274,28 @@ describe('processSamples', () => {
     expect(analysis.lineChangesExpected).toBe(5)
     expect(analysis.metrics.fixationCount).toBe(0)
     expect(analysis.sampling.hz).toBeNull()
+  })
+
+  it('does not count the eyes leaving the text at the end as a line change', () => {
+    const { plan, samples } = simulate(42, 6)
+    // The reader finishes, then looks down and to the left for the key for 1.5 s.
+    const end = plan.fixations[plan.fixations.length - 1].tEnd
+    const leaving: GazeSample[] = Array.from({ length: 45 }, (_, i) => ({ t: end + 60 + i * 33, x: 260, y: 800 }))
+    const all = [...samples, ...leaving]
+
+    const analysis = analyzeRecording(all, LAYOUT.lines, G, DEFAULT_PIPELINE)
+    expect(analysis.sweeps).toHaveLength(5)
+    expect(analysis.exitSweep).not.toBeNull()
+    expect(analysis.exitSweep!.tStart).toBeGreaterThan(end - 400)
+    // What the eyes rested on after leaving is not time on the last line.
+    const after = analysis.fixations.filter((f) => f.tStart >= end)
+    expect(after.length).toBeGreaterThan(0)
+    expect(after.every((f) => f.line === null)).toBe(true)
+
+    // Without the grace the same recording has one line change too many.
+    const strict = analyzeRecording(all, LAYOUT.lines, G, { ...DEFAULT_PIPELINE, sweep: { ...DEFAULT_PIPELINE.sweep, endGraceMs: 0 } })
+    expect(strict.sweeps).toHaveLength(6)
+    expect(strict.exitSweep).toBeNull()
   })
 
   it('looks for no sweeps where there is no text', () => {

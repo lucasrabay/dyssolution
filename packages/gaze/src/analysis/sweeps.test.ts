@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Fixation } from '../types.ts'
-import { assignFixationLinesBySweeps, detectReturnSweeps, sweepsBefore, typicalLineWidthPx, type SweepParams } from './sweeps.ts'
+import { assignFixationLinesBySweeps, detectReturnSweeps, dropExitSweep, sweepsBefore, typicalLineWidthPx, type ReturnSweep, type SweepParams } from './sweeps.ts'
 import { gaussian, makeGridLayout, mulberry32 } from './synthetic.ts'
 
 // Text from x = 400 to x = 1000: a return sweep covers about 600 px.
@@ -142,6 +142,66 @@ describe('line assignment by counting sweeps', () => {
     const fixations = [fix(0, 2100, 2300)]
     assignFixationLinesBySweeps(fixations, sweeps, 3)
     expect(fixations[0].line).toBeNull()
+  })
+})
+
+describe('dropExitSweep', () => {
+  // A text with three line changes, read until t = 20000. Lines are 600 px wide.
+  const sweep = (tStart: number): ReturnSweep => ({ tStart, tEnd: tStart + 100, dropPx: 500 })
+  const three = [sweep(5000), sweep(10000), sweep(15000)]
+  const END = 20000
+  const P = { endGraceMs: 2500, minDropPx: 300 }
+  /** Gaze from `from` to the end at 30 Hz: resting in one place, or reading on to the right. */
+  const then = (from: number, how: 'rests' | 'reads') => {
+    const rng = mulberry32(3)
+    const points: { t: number; x: number }[] = [{ t: 0, x: LEFT }]
+    for (let t = from; t <= END; t += 33) {
+      const x = how === 'rests' ? LEFT : LEFT + ((t - from) / (END - from)) * (RIGHT - LEFT) * 0.8
+      points.push({ t, x: x + 12 * gaussian(rng) })
+    }
+    return points
+  }
+
+  it('sets apart one sweep too many, close to the end, with nothing read after it', () => {
+    const leaving = sweep(18500)
+    const out = dropExitSweep([...three, leaving], 3, then(18600, 'rests'), P)
+    expect(out.sweeps).toEqual(three)
+    expect(out.exitSweep).toEqual(leaving)
+  })
+
+  it('keeps a late sweep when a line is read after it: the miscount happened earlier', () => {
+    // A long regression was counted at 12000; the sweep at 18500 is the real
+    // change to the last line. Forgiving it would hide wrong lines.
+    const miscounted = [sweep(5000), sweep(10000), sweep(12000), sweep(18500)]
+    expect(dropExitSweep(miscounted, 3, then(18600, 'reads'), P)).toEqual({ sweeps: miscounted, exitSweep: null })
+  })
+
+  it('keeps the last line change of the text when the count is right', () => {
+    const late = [sweep(5000), sweep(10000), sweep(19000)]
+    expect(dropExitSweep(late, 3, then(19100, 'rests'), P)).toEqual({ sweeps: late, exitSweep: null })
+  })
+
+  it('leaves one sweep too many alone when it comes earlier', () => {
+    const early = [...three, sweep(17000)]
+    expect(dropExitSweep(early, 3, then(17100, 'rests'), P)).toEqual({ sweeps: early, exitSweep: null })
+  })
+
+  it('leaves two sweeps too many alone', () => {
+    const two = [...three, sweep(18000), sweep(19000)]
+    expect(dropExitSweep(two, 3, then(19100, 'rests'), P)).toEqual({ sweeps: two, exitSweep: null })
+  })
+
+  it('does nothing when turned off, or without data', () => {
+    const extra = [...three, sweep(19000)]
+    expect(dropExitSweep(extra, 3, then(19100, 'rests'), { ...P, endGraceMs: 0 })).toEqual({ sweeps: extra, exitSweep: null })
+    expect(dropExitSweep(extra, 3, [], P)).toEqual({ sweeps: extra, exitSweep: null })
+    expect(dropExitSweep([], 0, then(0, 'rests'), P)).toEqual({ sweeps: [], exitSweep: null })
+  })
+
+  it('does not modify its input', () => {
+    const input = [...three, sweep(19000)]
+    dropExitSweep(input, 3, then(19100, 'rests'), P)
+    expect(input).toHaveLength(4)
   })
 })
 
