@@ -37,7 +37,7 @@ ETDD70 cannot help with the voice measure: it has no audio.
 
 **4. Audio or reading-aloud timing?** No audio, and no word or voice timing. All three tasks are read **aloud**, so total reading time is a reading-aloud time from first look to closing look. It is not the time spent speaking. This matches our `aloud` mode, not `silent`.
 
-**5. Licence and use.** CC BY 4.0, both versions. That allows our use, including derived results and publication, with attribution: cite the dataset and the SISAP paper. The 2025 version adds a request, not a licence condition: "We kindly ask users to contact us (at nicol.dostalova@mail.muni.cz) prior to any research use." **We should write to them before running the ablation**, not only before publishing. The data stays out of git: it is a recording of real children, and `research/sessions/` is ignored for this reason.
+**5. Licence and use.** CC BY 4.0, both versions. That allows our use, including derived results and publication, with attribution: cite the dataset and the SISAP paper. The 2025 version adds a request, not a licence condition: "We kindly ask users to contact us (at nicol.dostalova@mail.muni.cz) prior to any research use." We should have written to them before running the ablation, not only before publishing. We did not: Pedro wrote to them on 2026-11-28, after the ablation had been run (`G2-ablation-etdd70.md`, Limits). The data stays out of git: it is a recording of real children, and `research/sessions/` is ignored for this reason.
 
 ### Where the copy is
 
