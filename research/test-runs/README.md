@@ -51,6 +51,8 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T21](#t21--calibration-failure-screen-and-file) | 11-28 | automated | Forced calibration failure (`?sim=1&calibracao=falha`) | Pass: plain-words screen, file saved |
 | [T22](#t22--shorter-calibration-retries) | 11-28 | automated | Retry redoes only what failed; rounds stop once lost | Pass: 38 s and 36.5 s (simulated timing) |
 | [T23](#t23--team-member-session-good-calibration-refused-on-the-silent-text) | 11-28 | manual, team member | Real session 17:58, 8–9 anos, camera and voice | "Não foi possível medir" with calibration 2.3°: fixed, now a result without gaze |
+| [T24](#t24--short-session-button-on-setup) | 11-28 | automated | "Sessão curta de teste" button on setup | Pass |
+
 ---
 
 ### T01 · Result screen and PDF report (demo records)
@@ -332,6 +334,17 @@ Every test of the app goes here: automated runs, simulated readers, and people t
   - **"Não medido: Sem calibração do olhar"** was shown when the gaze was left out though the calibration passed. → fixed: "Medidas do olhar deixadas de fora".
   - **The line check is all or nothing per screen** (the exact number of line changes). → open, both pairs (decision 0005).
   - **A fast reader's first line change on a continued screen was dropped** by the 1 s wait for the eyes to arrive (#37). → fixed by #46 (Vitor), folded into this branch: the first line change counts once line 1 has started.
+
+---
+
+### T24 · Short-session button on setup
+- **Date / build:** 2026-11-28 · branch `product/short-session-button` (numbered after #42's T19–T23)
+- **Kind:** automated (`e2e/short-session-button.spec.ts`, production build, headless Chrome)
+- **Outcome:**
+  - **Short button:** "Sessão curta de teste" starts the session with `?short=1` and keeps the other switches (`?sim=1`).
+  - **Main button:** "Começar avaliação" clears `?short=1`, so a session is always the one its button says.
+  - **Checks:** no page errors; `npm run check` passes.
+- **Problems:** none.
 
 ---
 
