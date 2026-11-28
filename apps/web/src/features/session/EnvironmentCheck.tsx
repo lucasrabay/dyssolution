@@ -47,6 +47,7 @@ function SimulatedEnvironment({ needsCamera, needsMic, onDone }: EnvironmentChec
   return (
     <Screen title={needsCamera && needsMic ? s.envTitle : needsCamera ? s.envTitleCamera : s.envTitleMic} lead={s.calSimulated}>
       {needsCamera && <StillNote />}
+      {needsCamera && <GlassesNote />}
       <Button
         onClick={() =>
           onDone({
@@ -296,6 +297,7 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback, onUseCamer
       }
     >
       {needsCamera && <StillNote />}
+      {needsCamera && <GlassesNote />}
       <div className={`sess-env ${needsCamera ? '' : 'sess-env--mic'}`}>
         {needsCamera && (
           <figure className="sess-preview" aria-label={s.previewLabel}>
@@ -351,6 +353,25 @@ function StillNote() {
         <p className="sess-still-title">{s.stillTitle}</p>
         <p className="sess-still-body">{s.stillBody}</p>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Glasses make the webcam's gaze estimate worse (research/findings/D-E-test-text.md,
+ * R78), but someone who needs them to read reads slower and with more
+ * fixations without them, which the result would take for difficulty (R30,
+ * R83). So only readers who read comfortably without glasses are asked to take
+ * them off. Whether glasses were worn is asked in the questionnaire.
+ */
+function GlassesNote() {
+  const s = useSessionStrings()
+  return (
+    <div className="sess-glasses" role="note">
+      <Icon name="person" size={22} className="sess-glasses-icon" />
+      <p>
+        <strong>{s.glassesTitle}.</strong> {s.glassesBody}
+      </p>
     </div>
   )
 }
