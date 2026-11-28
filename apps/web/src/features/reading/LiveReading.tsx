@@ -2,7 +2,8 @@
 // stage, voice activity on the side, and the stream to the observer window.
 // The reader's screen shows only the text and the "Terminei" button.
 
-import type { ReadingText, SessionRecord, TextLayout } from '@dyssolution/gaze'
+import type { ReadingText, TextLayout } from '@dyssolution/gaze'
+import type { TextGazeRecord } from '../assessment/types.ts'
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { Button } from '../../ui/components.tsx'
 import type { Provenance } from '../assessment/types.ts'
@@ -33,7 +34,7 @@ export interface LiveVoice {
 
 export interface LiveFinish {
   trace: ReadingTrace
-  session: SessionRecord | null
+  session: TextGazeRecord | null
   sessionLineTimes: (number | null)[] | null
 }
 
@@ -111,7 +112,7 @@ export function LiveReading({ text, kind, camera, voice, broadcaster, meta, onFi
     return () => cancelAnimationFrame(raf)
   }, [text])
 
-  const finish = useCallback((session: SessionRecord | null, info: { provenance: Provenance; lineTimesMs: (number | null)[] } | null) => {
+  const finish = useCallback((session: TextGazeRecord | null, info: { provenance: Provenance; lineTimesMs: (number | null)[] } | null) => {
     if (doneRef.current) return
     doneRef.current = true
     const p = props.current

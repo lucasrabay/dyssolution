@@ -1,6 +1,6 @@
 // The reading itself: the text in the fixed reading layout, gaze streamed in
 // memory with a live line estimate (return sweeps counted as they happen), and
-// at the end the full analysis on the real layout -> a SessionRecord with
+// at the end the full analysis on the real layout -> a TextGazeRecord with
 // measures and quality, plus the time per line.
 //
 // The gaze comes from the estimator the calibration kept (engine.ts). With
@@ -11,17 +11,8 @@
 // planned scanpath is played and analysed directly, also 'simulado'.
 // Raw samples stay in this component's memory and are dropped at the end.
 
-import {
-  analyzeRecording,
-  CONTRACT_VERSION,
-  DEFAULT_PIPELINE,
-  typicalLineWidthPx,
-  type GazeSample,
-  type ScreenGeometry,
-  type SessionQuality,
-  type SessionRecord,
-  type TextLayout,
-} from '@dyssolution/gaze'
+import { analyzeRecording, CONTRACT_VERSION, DEFAULT_PIPELINE, typicalLineWidthPx, type GazeSample, type ScreenGeometry, type TextLayout } from '@dyssolution/gaze'
+import type { TextGazeRecord, TextGazeQuality } from '../assessment/types.ts'
 import { GazeWatchdog, lineTimesMs, OnlineSweepCounter, setTruthTarget, type WatchdogReason } from '@dyssolution/gaze/browser'
 import { mulberry32, planReadingScanpath, plannedPositionAt, sampleScanpath, type PlannedFixation } from '@dyssolution/gaze/testing'
 import { useEffect, useLayoutEffect, useRef } from 'react'
@@ -54,11 +45,11 @@ function buildRecord(
   geometry: ScreenGeometry,
   startT: number,
   endT: number,
-  quality: Pick<SessionQuality, 'estimator' | 'accuracyDeg' | 'correctLinePct'>,
-): { record: SessionRecord; lineTimesMs: (number | null)[] } {
+  quality: Pick<TextGazeQuality, 'estimator' | 'accuracyDeg' | 'correctLinePct'>,
+): { record: TextGazeRecord; lineTimesMs: (number | null)[] } {
   const analysis = analyzeRecording(samples, layout.lines, geometry, DEFAULT_PIPELINE)
   const readingMs = endT - startT
-  const record: SessionRecord = {
+  const record: TextGazeRecord = {
     contractVersion: CONTRACT_VERSION,
     textId,
     startedAt: new Date(Date.now() - (performance.now() - startT)).toISOString(),

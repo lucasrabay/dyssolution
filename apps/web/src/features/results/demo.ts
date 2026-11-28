@@ -6,7 +6,8 @@
 // DEMO_RECORD_LOW            the same setup → baixo
 // DEMO_RECORD_INCONCLUSIVE   the same child, calibration failed and lines unassignable → inconclusivo
 
-import { CONTRACT_VERSION, type SessionRecord } from '@dyssolution/gaze'
+import { CONTRACT_VERSION } from '@dyssolution/gaze'
+import type { TextGazeRecord } from '../assessment/types.ts'
 import type {
   AssessmentRecord,
   CalibrationResult,
@@ -107,7 +108,7 @@ function phonology(v: Variant, base: ModuleBase, r: () => number): PhonologyResu
   return { ...base, trials }
 }
 
-function session(textId: string, startedAt: string, readingMs: number, lineTimes: (number | null)[], v: Variant, r: () => number): SessionRecord {
+function session(textId: string, startedAt: string, readingMs: number, lineTimes: (number | null)[], v: Variant, r: () => number): TextGazeRecord {
   const bad = v === 'inconclusive'
   const fixMs = v === 'low' ? 245 : 318
   const assigned = lineTimes.map((x) => (x === null ? 0 : Math.round(x * 0.84)))

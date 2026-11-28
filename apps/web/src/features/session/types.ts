@@ -1,4 +1,5 @@
-import type { ReadingText, SessionRecord, TextLayout } from '@dyssolution/gaze'
+import type { ReadingText, TextLayout } from '@dyssolution/gaze'
+import type { TextGazeRecord } from '../assessment/types.ts'
 import type { CalibrationResult, EnvironmentResult, Provenance } from '../assessment/types.ts'
 
 /**
@@ -25,7 +26,7 @@ export interface ReadingSessionProps {
   onLayout?: (layout: TextLayout, block: { width: number; height: number }) => void
   onLiveGaze?: (gaze: LiveGaze) => void
   /** Called when the reader finishes. `provenance` says if the gaze was real. */
-  onDone: (record: SessionRecord, info: { provenance: Provenance; lineTimesMs: (number | null)[] }) => void
+  onDone: (record: TextGazeRecord, info: { provenance: Provenance; lineTimesMs: (number | null)[] }) => void
   /** Called when the session cannot measure (no face, bad signal), with a reason in PT-BR. */
   onUnmeasurable?: (reason: string) => void
 }

@@ -11,17 +11,8 @@
 //
 //   node -e "import('./apps/web/src/features/reading/prerecorded.ts').then(m => process.stdout.write(JSON.stringify(m.buildPrerecorded())))" > apps/web/public/demo/prerecorded-session.json
 
-import {
-  CONTRACT_VERSION,
-  DEFAULT_PIPELINE,
-  analyzeRecording,
-  type GazeSample,
-  type LineBox,
-  type ScreenGeometry,
-  type SessionRecord,
-  type TextLayout,
-  type WordBox,
-} from '@dyssolution/gaze'
+import { CONTRACT_VERSION, DEFAULT_PIPELINE, analyzeRecording, type GazeSample, type LineBox, type ScreenGeometry, type TextLayout, type WordBox } from '@dyssolution/gaze'
+import type { TextGazeRecord } from '../assessment/types.ts'
 import { gaussian, mulberry32, planReadingScanpath, sampleScanpath, type PlannedFixation } from '@dyssolution/gaze/testing'
 import { READING_TEXTS, countSyllables } from '../texts/index.ts'
 import { normalizeGaze, type ReadingTrace, type TraceGaze, type VoiceSegment } from './timeline.ts'
@@ -33,7 +24,7 @@ export interface PrerecordedSession {
   provenance: 'simulado'
   note: string
   setup: { ageBand: '6-9'; age: number }
-  texts: { trace: ReadingTrace; session: SessionRecord }[]
+  texts: { trace: ReadingTrace; session: TextGazeRecord }[]
 }
 
 const FONT_PX = 32
@@ -139,7 +130,7 @@ export function buildPrerecorded(seed = 2026): PrerecordedSession {
     const durationMs = Math.round(Math.max(voice[voice.length - 1].endMs, fixations[fixations.length - 1].tEnd) + 500)
 
     const analysis = analyzeRecording(samples, layout.lines, GEOMETRY, DEFAULT_PIPELINE)
-    const session: SessionRecord = {
+    const session: TextGazeRecord = {
       contractVersion: CONTRACT_VERSION,
       textId: text.id,
       startedAt: new Date(Date.UTC(2026, 10, 28, 14, 5 + ti, 0)).toISOString(),

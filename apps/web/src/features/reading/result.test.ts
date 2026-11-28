@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { CONTRACT_VERSION, type SessionRecord } from '@dyssolution/gaze'
+import type { TextGazeRecord } from '../assessment/types.ts'
+import { CONTRACT_VERSION } from '@dyssolution/gaze'
 import { assignableLinePct, textResult, unassignableLines } from './result.ts'
 import { buildPrerecorded, isPrerecorded, syntheticLayout } from './prerecorded.ts'
 import type { ReadingTrace } from './timeline.ts'
@@ -14,7 +15,7 @@ const trace = (over: Partial<ReadingTrace> = {}): ReadingTrace => ({
   ...over,
 })
 
-const session = (over: Partial<SessionRecord['measures']> = {}): SessionRecord => ({
+const session = (over: Partial<TextGazeRecord['measures']> = {}): TextGazeRecord => ({
   contractVersion: CONTRACT_VERSION, textId: 't1', startedAt: '2026-11-28T00:00:00.000Z', readingMs: 5500,
   quality: { estimator: 'mediapipe', samplesPerSecond: 30, validSamplePct: 98, accuracyDeg: 2, correctLinePct: 95, lineChangesDetected: 1, lineChangesExpected: 1 },
   measures: {

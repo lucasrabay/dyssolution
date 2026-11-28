@@ -3,7 +3,33 @@
 // computes level, profile and flags from an AssessmentRecord and nothing else.
 // Everything here stays in the browser's memory (docs/privacy.md).
 
-import type { EstimatorId, SessionRecord } from '@dyssolution/gaze'
+import type { EstimatorId, ReadingMetrics } from '@dyssolution/gaze'
+
+/** How far the gaze measures of one text can be trusted (the shape of session contract v0). */
+export interface TextGazeQuality {
+  estimator: EstimatorId
+  samplesPerSecond: number
+  validSamplePct: number
+  accuracyDeg: number | null
+  correctLinePct: number | null
+  lineChangesDetected: number
+  lineChangesExpected: number
+}
+
+/**
+ * The gaze measures of one text, as the screens use them. This is the shape of
+ * session contract v0. Contract v1 (decision 0004: a SessionRequest of several
+ * readings in, a TextGazeRecord with per-reading outcomes back) is not adopted
+ * by the screens yet; moving them to it is pending work for both pairs.
+ */
+export interface TextGazeRecord {
+  contractVersion: number
+  textId: string
+  startedAt: string
+  readingMs: number
+  quality: TextGazeQuality
+  measures: ReadingMetrics
+}
 
 export type CareContext = 'clinica' | 'escola' | 'autoavaliacao'
 export type AgeBand = '6-9' | '10-17' | '18+'
@@ -101,7 +127,7 @@ export interface ReadingTextResult {
   /** Time per line from the voice or the gaze, ms, indexed by line. */
   lineTimesMs: (number | null)[]
   /** The gaze session, when the camera was used. */
-  session: SessionRecord | null
+  session: TextGazeRecord | null
 }
 export interface OralReadingResult extends ModuleBase {
   texts: ReadingTextResult[]

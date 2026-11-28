@@ -8,7 +8,7 @@ Owned by the **core** pair. The measuring part of the app, on `@dyssolution/gaze
 | `CalibrationFlow` | 9 dots that pop when enough frames are in, the estimator's own per-person ridge fit, 5 validation dots in degrees (accuracy, precision, horizontal/vertical), moving-dot check (% right line). Fails above 4° or below 80% right line; one automatic retry, then "Continuar só com voz". |
 | `ReadingSession` | Fixed reading layout, `LiveGaze` with a live line estimate (sweeps counted as they arrive), `analyzeRecording` at the end → `SessionRecord` and time per line. Stops with `onUnmeasurable` when the face is lost or the rate collapses. |
 
-`text` is a `ReadingText` and `record` is a `SessionRecord`, both from `@dyssolution/gaze`. The rest of the app needs to know nothing else about gaze.
+`request` is a `SessionRequest` (the texts to read, each silently or aloud) and `record` is a `SessionRecord`, both from `@dyssolution/gaze`. The rest of the app needs to know nothing else about gaze.
 
 ## Files
 

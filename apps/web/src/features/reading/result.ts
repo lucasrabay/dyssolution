@@ -1,8 +1,8 @@
 // Turns one finished reading (trace + gaze session) into the ReadingTextResult
 // the result feature reads. Pure, so it is tested without a browser.
 
-import type { SessionRecord } from '@dyssolution/gaze'
 import type { ReadingTextResult } from '../assessment/types.ts'
+import type { TextGazeRecord } from '../assessment/types.ts'
 import {
   buildWordMap,
   eyeVoiceSpanMs,
@@ -17,7 +17,7 @@ import {
 export interface TextResultInput {
   trace: ReadingTrace
   /** The gaze session, when the camera was used. */
-  session: SessionRecord | null
+  session: TextGazeRecord | null
   /** Time per line from the gaze session, when there was one. */
   sessionLineTimes: (number | null)[] | null
 }
@@ -61,7 +61,7 @@ export function textResult({ trace, session, sessionLineTimes }: TextResultInput
  * fixations over all fixations. When the session reports no fixations, the
  * share of lines with any dwell time stands in; null without a session.
  */
-export function assignableLinePct(session: SessionRecord | null, lineCount: number): number | null {
+export function assignableLinePct(session: TextGazeRecord | null, lineCount: number): number | null {
   if (!session) return null
   const m = session.measures
   if (m.fixationCount > 0) return Math.round((100 * (m.fixationCount - m.unassignedFixations)) / m.fixationCount)
