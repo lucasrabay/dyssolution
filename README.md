@@ -4,7 +4,7 @@ A web app that follows a person's eyes with the laptop webcam while they read a 
 
 **It is not a diagnostic tool and shows no dyslexia score.** What the product may say is written in [docs/claims.md](docs/claims.md).
 
-The repository is a skeleton today: the three parts are wired together and the analysis library from the prototype is in place. The camera, the session screens and the product features come next.
+The repository is a skeleton today: the three parts are wired together, and the analysis library, the camera and the gaze estimators from the prototype are in place. The session screens and the product features come next.
 
 ## Run it
 
@@ -25,7 +25,8 @@ Open http://localhost:5273. The page should say the server is "conectado".
 | `npm test` | Runs every unit test in the repository. |
 | `npm run typecheck` | Checks the TypeScript of all three parts. |
 | `npm run build` | Builds the web app for production. |
-| `npm run check` | Everything CI runs: type check, tests, build, and a server start. Run it before opening a pull request. |
+| `npm run check` | Type check, tests, build, and a server start. Run it before opening a pull request. |
+| `npm run e2e` | Starts the camera and the estimators in a headless browser with a fake camera. CI runs it too. The first time, run `npx playwright install chromium`. |
 
 ## Where things live
 
@@ -39,7 +40,9 @@ apps/web/            the browser app (Vite, React, TypeScript)                PR
   src/ui/              shared components and styles
   src/lib/api.ts       the only file that calls the server
 apps/api/            small server (Hono on Node); holds the LLM key           PRODUCT
-packages/gaze/       gaze analysis and reading measures                       CORE
+packages/gaze/       gaze estimation, analysis and reading measures           CORE
+packages/gaze-webgazer/  the WebGazer estimator, kept apart for its licence     CORE
+e2e/                 browser tests with a fake camera                         CORE
 research/            findings, analysis notebooks, recordings (not in git)    CORE
 docs/                privacy, claims, decisions                               BOTH
 ```
@@ -54,7 +57,7 @@ The product side hands the session one text and gets one record back:
 <ReadingSession text={text} onDone={(record) => …} />
 ```
 
-`ReadingText` and `SessionRecord` are defined in [packages/gaze/src/contract.ts](packages/gaze/src/contract.ts). Core owns everything behind that component; product owns everything around it. The component does not exist yet. Until it does, product can build against simulated gaze from `@dyssolution/gaze/testing`.
+`ReadingText` and `SessionRecord` are defined in [packages/gaze/src/contract.ts](packages/gaze/src/contract.ts). Core owns everything behind that component; product owns everything around it. The component, with the environment check and the calibration before it, is in `apps/web/src/features/session/`. `?sim=1` runs the whole flow on simulated gaze, with no camera. The estimators on their own: `npm run dev`, then http://localhost:5273/?check=1.
 
 The web app talks to the server only through `/api`, on its own address. Nothing else leaves the browser, and video never does. See [docs/privacy.md](docs/privacy.md).
 

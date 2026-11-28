@@ -1,103 +1,61 @@
-/// <reference lib="dom" />
-// One camera stream for the whole page, shared by the preview, the face
-// tracker and anything else that needs it. Frames are read in memory only:
-// nothing here records, stores or sends video (docs/privacy.md).
+// Camera access and a brightness probe. Frames stay in the browser and are
+// never stored: the probe reduces a frame to one number and discards it.
 
-export type CameraErrorKind = 'denied' | 'no-device' | 'in-use' | 'unsupported' | 'other'
-
-export class CameraError extends Error {
-  readonly kind: CameraErrorKind
-  constructor(kind: CameraErrorKind, message: string) {
-    super(message)
-    this.kind = kind
-    this.name = 'CameraError'
-  }
+export async function openCamera(): Promise<MediaStream> {
+  return navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: {
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+      frameRate: { ideal: 30 },
+      facingMode: 'user',
+    },
+  })
 }
 
-let stream: MediaStream | null = null
-let pending: Promise<MediaStream> | null = null
-let video: HTMLVideoElement | null = null
-let users = 0
-
-function classify(err: unknown): CameraError {
-  const name = err instanceof DOMException ? err.name : ''
-  if (name === 'NotAllowedError' || name === 'SecurityError') return new CameraError('denied', 'Camera permission denied')
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') return new CameraError('no-device', 'No camera found')
-  if (name === 'NotReadableError' || name === 'AbortError') return new CameraError('in-use', 'Camera in use or unreadable')
-  return new CameraError('other', err instanceof Error ? err.message : String(err))
+export function stopCamera(stream: MediaStream): void {
+  for (const track of stream.getTracks()) track.stop()
 }
 
-async function open(): Promise<MediaStream> {
-  if (!navigator.mediaDevices?.getUserMedia) throw new CameraError('unsupported', 'getUserMedia unavailable')
-  try {
-    return await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
-    })
-  } catch (err) {
-    throw classify(err)
-  }
-}
-
-/**
- * The shared camera stream; opens it on first use. Every call must be matched
- * by one releaseCamera(); the camera turns off when the last user releases it.
- */
-export async function acquireCamera(): Promise<MediaStream> {
-  users += 1
-  try {
-    if (stream && stream.getVideoTracks().some((t) => t.readyState === 'live')) return stream
-    pending ??= open()
-    const s = await pending
-    stream = s
-    return s
-  } catch (err) {
-    users = Math.max(0, users - 1)
-    throw err
-  } finally {
-    pending = null
-  }
-}
-
-export function releaseCamera(): void {
-  users = Math.max(0, users - 1)
-  if (users > 0) return
-  stream?.getTracks().forEach((t) => t.stop())
-  stream = null
-  if (video) {
-    video.srcObject = null
-    video.remove()
-    video = null
-  }
-}
-
-/** The stream if it is open, without taking a reference. */
-export function currentCameraStream(): MediaStream | null {
-  return stream
-}
-
-/**
- * A playing <video> of the shared stream for frame processing. It sits in the
- * page, invisible, because some browsers stop decoding a detached video.
- */
-export async function cameraVideo(): Promise<HTMLVideoElement> {
-  if (!stream) throw new CameraError('other', 'Camera not acquired')
-  if (!video) {
-    video = document.createElement('video')
-    video.muted = true
-    video.playsInline = true
-    video.setAttribute('aria-hidden', 'true')
-    Object.assign(video.style, { position: 'fixed', left: '0', top: '0', width: '2px', height: '2px', opacity: '0', pointerEvents: 'none' })
-    document.body.appendChild(video)
-  }
+/** Bind a stream to a video element and wait until it has frames. */
+export async function attachStream(video: HTMLVideoElement, stream: MediaStream): Promise<void> {
+  video.muted = true
+  video.playsInline = true
   if (video.srcObject !== stream) video.srcObject = stream
+  await video.play()
   if (video.readyState < 2) {
-    await new Promise<void>((resolve) => {
-      const v = video as HTMLVideoElement
-      if (v.readyState >= 2) return resolve()
-      v.addEventListener('loadeddata', () => resolve(), { once: true })
-    })
+    await new Promise<void>((resolve) => video.addEventListener('loadeddata', () => resolve(), { once: true }))
   }
-  await video.play().catch(() => undefined)
-  return video
+}
+
+export function describeCameraError(err: unknown): string {
+  const name = err instanceof DOMException ? err.name : ''
+  if (name === 'NotAllowedError') return 'Permissão da câmera negada. Libere o acesso à câmera no navegador e tente de novo.'
+  if (name === 'NotFoundError') return 'Nenhuma câmera encontrada neste computador.'
+  if (name === 'NotReadableError') return 'A câmera está em uso por outro programa.'
+  return `Não foi possível abrir a câmera${err instanceof Error ? `: ${err.message}` : '.'}`
+}
+
+/** Mean luminance (0-255) of the current frame, from a 64x36 downscale. */
+export class LumaProbe {
+  private readonly canvas: HTMLCanvasElement
+  private readonly ctx: CanvasRenderingContext2D | null
+
+  constructor() {
+    this.canvas = document.createElement('canvas')
+    this.canvas.width = 64
+    this.canvas.height = 36
+    this.ctx = this.canvas.getContext('2d', { willReadFrequently: true })
+  }
+
+  measure(video: HTMLVideoElement): number | null {
+    if (!this.ctx || video.videoWidth === 0) return null
+    this.ctx.drawImage(video, 0, 0, this.canvas.width, this.canvas.height)
+    const { data } = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height)
+    let sum = 0
+    for (let i = 0; i < data.length; i += 4) {
+      sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]
+    }
+    return sum / (data.length / 4)
+  }
 }

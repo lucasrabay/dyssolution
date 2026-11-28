@@ -1,11 +1,16 @@
 // Checks of the camera picture before calibration, and the screen geometry
-// used to express errors in degrees. Pure: no DOM.
+// used to express errors in degrees. Pure: no DOM. The brightness itself is
+// measured by LumaProbe in camera.ts.
 
 import type { ScreenGeometry } from '../types.ts'
-import type { FaceObservation } from './features.ts'
+import type { FaceBox } from './provider.ts'
 
-/** Mean adult inter-pupillary distance, cm (about 6.3 cm; children ~5.5 cm). */
-export const INTERPUPILLARY_CM = 6.3
+/**
+ * Width of the face landmark box of an adult, cm (cheek to cheek; about 14 cm
+ * for an adult, less for a child). Every provider gives the face as a box, so
+ * distance is estimated from its width.
+ */
+export const FACE_WIDTH_CM = 14
 /** Horizontal field of view assumed for a laptop webcam, degrees. */
 export const ASSUMED_HFOV_DEG = 60
 /** Viewing distance used when it cannot be estimated, cm. */
@@ -18,13 +23,13 @@ export const DEFAULT_DISTANCE_CM = 60
 export const DEFAULT_SCREEN_WIDTH_CM = 30
 
 /**
- * Viewing distance from the iris spacing in the image, assuming the camera's
- * field of view and an adult's inter-pupillary distance. Rough (±20%), but
- * enough to coach "closer / farther" and to scale degrees.
+ * Viewing distance from the face width in the image (a fraction of the image
+ * width), assuming the camera's field of view and an adult's face width.
+ * Rough (±20%), but enough to coach "closer / farther" and to scale degrees.
  */
-export function estimateDistanceCm(interOcular: number, hfovDeg = ASSUMED_HFOV_DEG, ipdCm = INTERPUPILLARY_CM): number | null {
-  if (!(interOcular > 0)) return null
-  const imageWidthCmAtFace = ipdCm / interOcular
+export function estimateDistanceCm(faceWidth: number, hfovDeg = ASSUMED_HFOV_DEG, faceCm = FACE_WIDTH_CM): number | null {
+  if (!(faceWidth > 0)) return null
+  const imageWidthCmAtFace = faceCm / faceWidth
   return imageWidthCmAtFace / (2 * Math.tan((hfovDeg * Math.PI) / 360))
 }
 
@@ -37,8 +42,6 @@ export interface Framing {
   offsetY: number
   distance: DistanceVerdict
   distanceCm: number | null
-  /** Head turned more than the limit. */
-  turned: boolean
 }
 
 export const FRAMING_LIMITS = {
@@ -47,34 +50,22 @@ export const FRAMING_LIMITS = {
   maxOffsetY: 0.18,
   minDistanceCm: 40,
   maxDistanceCm: 80,
-  maxYawDeg: 20,
-  maxPitchDeg: 20,
 }
 
-export function assessFraming(face: FaceObservation, limits = FRAMING_LIMITS): Framing {
-  const offsetX = face.centerX - 0.5
-  const offsetY = face.centerY - 0.45 // eyes sit a little above the middle of a well-framed face
-  const distanceCm = estimateDistanceCm(face.interOcular)
+/** Framing of the face box a provider reports (fractions of the frame, unmirrored). */
+export function assessFraming(face: FaceBox, limits = FRAMING_LIMITS): Framing {
+  const offsetX = face.x + face.w / 2 - 0.5
+  const offsetY = face.y + face.h / 2 - 0.45 // a well-framed face sits a little above the middle
+  const distanceCm = estimateDistanceCm(face.w)
   const distance: DistanceVerdict =
     distanceCm === null ? 'ok' : distanceCm < limits.minDistanceCm ? 'perto' : distanceCm > limits.maxDistanceCm ? 'longe' : 'ok'
-  const turned = face.pose ? Math.abs(face.pose.yawDeg) > limits.maxYawDeg || Math.abs(face.pose.pitchDeg) > limits.maxPitchDeg : false
   return {
     centered: Math.abs(offsetX) <= limits.maxOffsetX && Math.abs(offsetY) <= limits.maxOffsetY,
     offsetX,
     offsetY,
     distance,
     distanceCm,
-    turned,
   }
-}
-
-/** Mean luma (Rec. 601) of RGBA pixel data, 0 to 255. */
-export function meanLuma(rgba: ArrayLike<number>): number | null {
-  const n = Math.floor(rgba.length / 4)
-  if (n === 0) return null
-  let sum = 0
-  for (let i = 0; i < n; i++) sum += 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2]
-  return sum / n
 }
 
 export type LightVerdict = 'escuro' | 'ok' | 'claro'

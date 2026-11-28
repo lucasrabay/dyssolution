@@ -1,50 +1,44 @@
 import { describe, expect, it } from 'vitest'
 import { computeValidation } from '../analysis/calibration.ts'
-import type { FaceObservation } from './features.ts'
+import type { FaceBox } from './provider.ts'
 import { lineTimesMs, assignableLinePct } from './lineTimes.ts'
-import { assessFraming, assessLight, estimateDistanceCm, meanLuma, screenGeometry, DEFAULT_DISTANCE_CM } from './quality.ts'
+import { assessFraming, assessLight, estimateDistanceCm, screenGeometry, DEFAULT_DISTANCE_CM } from './quality.ts'
 import { dotCheckLayout, VALIDATION_POINTS, toViewport } from './targets.ts'
 import type { Fixation } from '../types.ts'
 
-const obs = (o: Partial<FaceObservation>): FaceObservation => ({
-  features: [],
-  centerX: 0.5,
-  centerY: 0.45,
-  interOcular: 0.15,
-  openness: 0.3,
-  pose: { yawDeg: 0, pitchDeg: 0, rollDeg: 0 },
-  ...o,
-})
+/** A face box `w` wide (fraction of the frame), centred on (cx, cy). */
+const box = (w: number, cx = 0.5, cy = 0.45): FaceBox => ({ x: cx - w / 2, y: cy - w * 0.95, w, h: w * 1.9 })
 
 describe('estimateDistanceCm', () => {
   it('inverts the pinhole model', () => {
-    // At 60 cm a 60-degree camera sees 2 * 60 * tan(30) = 69.3 cm; 6.3 cm of it is 0.0909.
-    expect(estimateDistanceCm(6.3 / (2 * 60 * Math.tan(Math.PI / 6)))).toBeCloseTo(60, 6)
+    // At 60 cm a 60-degree camera sees 2 * 60 * tan(30) = 69.3 cm; a 14 cm face is 0.202 of it.
+    expect(estimateDistanceCm(14 / (2 * 60 * Math.tan(Math.PI / 6)))).toBeCloseTo(60, 6)
     expect(estimateDistanceCm(0)).toBeNull()
   })
 })
 
 describe('assessFraming', () => {
   it('accepts a centred face at a normal distance', () => {
-    const f = assessFraming(obs({ interOcular: 0.1 }))
+    const f = assessFraming(box(0.2))
     expect(f.centered).toBe(true)
     expect(f.distance).toBe('ok')
   })
 
-  it('says too close, too far, off centre and turned', () => {
-    expect(assessFraming(obs({ interOcular: 0.25 })).distance).toBe('perto')
-    expect(assessFraming(obs({ interOcular: 0.05 })).distance).toBe('longe')
-    expect(assessFraming(obs({ interOcular: 0.1, centerX: 0.8 })).centered).toBe(false)
-    expect(assessFraming(obs({ interOcular: 0.1, pose: { yawDeg: 30, pitchDeg: 0, rollDeg: 0 } })).turned).toBe(true)
+  it('says too close, too far and off centre', () => {
+    expect(assessFraming(box(0.4)).distance).toBe('perto')
+    expect(assessFraming(box(0.1)).distance).toBe('longe')
+    expect(assessFraming(box(0.2, 0.8)).centered).toBe(false)
+    expect(assessFraming(box(0.2, 0.5, 0.75)).centered).toBe(false)
+  })
+
+  it('accepts the synthetic provider\'s face box', () => {
+    const f = assessFraming({ x: 0.39, y: 0.24, w: 0.22, h: 0.42 })
+    expect(f.centered).toBe(true)
+    expect(f.distance).toBe('ok')
   })
 })
 
 describe('light', () => {
-  it('computes mean luma of RGBA data', () => {
-    expect(meanLuma([255, 255, 255, 255, 0, 0, 0, 255])).toBeCloseTo(127.5, 6)
-    expect(meanLuma([])).toBeNull()
-  })
-
   it('classifies dark, ok and washed-out pictures', () => {
     expect(assessLight(30)).toBe('escuro')
     expect(assessLight(120)).toBe('ok')

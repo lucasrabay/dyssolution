@@ -1,15 +1,19 @@
-/// <reference lib="dom" />
-// Browser entry of the gaze package: camera, frame clock, the MediaPipe
-// estimator and the per-person calibration. Import from
-// '@dyssolution/gaze/browser'. Unlike the main entry this one needs the page,
-// so the server must never import it.
+// The "./browser" entry of the gaze package: the camera, the frame clock and
+// the estimators, plus the small session helpers the app's screens use (live
+// line counter, framing and light checks, calibration targets, time per
+// line). Everything here is bundled for the browser, so the server never
+// imports it; the analysis and the contract are in the main entry.
 
-export { acquireCamera, releaseCamera, currentCameraStream, cameraVideo, CameraError, type CameraErrorKind } from './camera.ts'
-export { startFrameClock, type FrameCallback } from './frameClock.ts'
-export { loadFaceLandmarker, DEFAULT_ASSETS, type LandmarkerAssets } from './faceLandmarker.ts'
-export { MediaPipeGazeProvider, type GazeProvider, type FaceFrame } from './provider.ts'
-export * from './features.ts'
-export * from './gazeModel.ts'
+export * from './assets.ts'
+export * from './camera.ts'
+export * from './config.ts'
+export * from './frameClock.ts'
+export * from './MediaPipeProvider.ts'
+export * from './provider.ts'
+export * from './registry.ts'
+export * from './runtimeInit.ts'
+export * from './SyntheticProvider.ts'
+export * from './truth.ts'
 export * from './online.ts'
 export * from './quality.ts'
 export * from './lineTimes.ts'

@@ -5,14 +5,13 @@
   "description": "The browser app.",
   "type": "module",
   "scripts": {
-    "predev": "node ../../scripts/copy-mediapipe.mjs",
     "dev": "vite",
-    "prebuild": "node ../../scripts/copy-mediapipe.mjs",
     "build": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {
     "@dyssolution/gaze": "*",
+    "@dyssolution/gaze-webgazer": "*",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

@@ -1,12 +1,42 @@
-// The page's one gaze estimator and the calibration it carries from the
-// calibration step to the readings. Everything here lives in memory for the
-// length of the page: no frames, samples or models are stored or sent.
+// The page's camera, its gaze estimators and the calibration they carry from
+// the calibration step to the readings. The camera, the frame clock and the
+// estimators themselves are the gaze package's (`@dyssolution/gaze/browser`,
+// registry + providers); this file only decides which ones run, fans their
+// samples out to the screens and keeps the calibration result. Everything
+// here lives in memory for the length of the page: no frames, samples or
+// models are stored or sent.
+//
+// Estimators (docs/decisions/0002): MediaPipe runs from the environment check
+// on. Calibration also starts every other registered estimator (WebGazer),
+// calibrates them side by side, and keeps the one with the better dot check;
+// the others are stopped so the reading runs one estimator at full rate.
+// `?estimator=mediapipe` (or `webgazer`) runs that one only.
+//
+// `?sim=1` replaces the camera with a blank in-page picture and the
+// estimators with the package's SyntheticProvider, which follows whatever the
+// screen shows (setTruthTarget). The whole flow then runs on simulated gaze,
+// and every result is labelled 'simulado'.
 
-import type { ScreenGeometry } from '@dyssolution/gaze'
-import { MediaPipeGazeProvider, screenGeometry, type GazeModel, type GazeProvider } from '@dyssolution/gaze/browser'
+import type { EstimatorId, GazeSample, ScreenGeometry } from '@dyssolution/gaze'
+import {
+  attachStream,
+  availableProviders,
+  createProvider,
+  LumaProbe,
+  openCamera,
+  RateMeter,
+  screenGeometry,
+  setTruthTarget,
+  stopCamera,
+  type AppGazeProvider,
+  type FaceBox,
+  type ProviderId,
+} from '@dyssolution/gaze/browser'
+import './providers.ts'
 
 export interface GazeCalibration {
-  model: GazeModel
+  /** The estimator that won the calibration and runs the readings. */
+  estimator: ProviderId
   accuracyDeg: number | null
   precisionDeg: number | null
   accuracyXDeg: number | null
@@ -19,34 +49,275 @@ export interface GazeCalibration {
   at: number
 }
 
-let provider: MediaPipeGazeProvider | null = null
+export type CameraErrorKind = 'denied' | 'no-device' | 'in-use' | 'unsupported' | 'other'
+
+export class CameraError extends Error {
+  readonly kind: CameraErrorKind
+  constructor(kind: CameraErrorKind, message: string) {
+    super(message)
+    this.kind = kind
+    this.name = 'CameraError'
+  }
+}
+
+function classify(err: unknown): CameraError {
+  if (err instanceof CameraError) return err
+  const name = err instanceof DOMException ? err.name : ''
+  const message = err instanceof Error ? err.message : String(err)
+  if (name === 'NotAllowedError' || name === 'SecurityError') return new CameraError('denied', message)
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return new CameraError('no-device', message)
+  if (name === 'NotReadableError' || name === 'AbortError') return new CameraError('in-use', message)
+  return new CameraError('other', message)
+}
+
+/** One running estimator, as the screens see it. */
+export interface Estimator {
+  readonly id: ProviderId
+  readonly provider: AppGazeProvider
+  /** Gaze samples (viewport CSS px once calibrated). Returns the unsubscribe function. */
+  onSample(cb: (sample: GazeSample) => void): () => void
+  /** Frames per second with a usable face, over the last 2 s. */
+  effectiveHz(): number | null
+  /** Face in the most recent frame, as fractions of the frame (unmirrored). */
+  faceBox(): FaceBox | null
+}
+
+class RunningEstimator implements Estimator {
+  readonly id: ProviderId
+  readonly provider: AppGazeProvider
+  private readonly subs = new Set<(sample: GazeSample) => void>()
+  private readonly valid = new RateMeter(2000)
+  stopped = false
+
+  constructor(provider: AppGazeProvider) {
+    this.provider = provider
+    this.id = provider.id
+    // Providers have no way to unsubscribe, so each gets one listener for life.
+    provider.onSample((sample) => {
+      if (this.stopped) return
+      if (sample.confidence !== 0 && (sample.x !== null || provider.getFaceBox() !== null)) this.valid.push(sample.t)
+      for (const cb of this.subs) cb(sample)
+    })
+  }
+
+  onSample(cb: (sample: GazeSample) => void): () => void {
+    this.subs.add(cb)
+    return () => {
+      this.subs.delete(cb)
+    }
+  }
+
+  effectiveHz(): number | null {
+    return this.valid.hz(performance.now())
+  }
+
+  faceBox(): FaceBox | null {
+    return this.provider.getFaceBox()
+  }
+
+  stop(): void {
+    this.stopped = true
+    this.subs.clear()
+    this.provider.stop()
+  }
+}
+
+/** Interval of the blank picture that stands in for the camera with `?sim=1`. */
+const SIM_FRAME_MS = 33
+
+let stream: MediaStream | null = null
+let video: HTMLVideoElement | null = null
+let simTimer: ReturnType<typeof setInterval> | null = null
+let opening: Promise<HTMLVideoElement> | null = null
+const estimators = new Map<ProviderId, RunningEstimator>()
+const starting = new Map<ProviderId, Promise<RunningEstimator>>()
+let active: ProviderId | null = null
 let calibration: GazeCalibration | null = null
 let distanceCm: number | null = null
+let luma: { probe: LumaProbe; value: number | null; at: number } | null = null
 
 function params(): URLSearchParams {
   return new URLSearchParams(location.search)
 }
 
-/** `?sim=1`: every gaze step plays simulated gaze, labelled 'simulado'. */
+/** `?sim=1`: every gaze step runs on simulated gaze, labelled 'simulado'. */
 export function simForced(): boolean {
   return params().get('sim') === '1'
 }
 
-export function gazeProvider(): GazeProvider {
-  provider ??= new MediaPipeGazeProvider()
-  return provider
+/** The estimator the environment check and a first calibration start with. */
+function primaryId(): ProviderId {
+  if (simForced()) return 'synthetic'
+  const forced = params().get('estimator')
+  return forced === 'webgazer' && realProviderIds().includes('webgazer') ? 'webgazer' : 'mediapipe'
 }
 
-/** Opens the camera and the estimator (no-op when running). Rejects with a CameraError. */
-export async function startGaze(): Promise<GazeProvider> {
-  const p = gazeProvider()
-  await p.start()
-  return p
+function realProviderIds(): ProviderId[] {
+  return availableProviders().filter((id) => id !== 'synthetic')
 }
 
-/** True when real gaze can be measured now: estimator running and calibrated. */
+/** Estimators a calibration compares. */
+function candidateIds(): ProviderId[] {
+  if (simForced()) return ['synthetic']
+  const forced = params().get('estimator')
+  if (forced === 'mediapipe' || forced === 'webgazer') return [primaryId()]
+  return realProviderIds()
+}
+
+/**
+ * The contract only knows the two real estimators. Simulated sessions report
+ * 'mediapipe', the estimator they stand in for, and are told apart by their
+ * provenance ('simulado').
+ */
+export function contractEstimator(id: ProviderId): EstimatorId {
+  return id === 'synthetic' ? 'mediapipe' : id
+}
+
+/** A hidden, playing <video> of the camera (or of the blank picture with `?sim=1`). */
+async function openVideo(): Promise<HTMLVideoElement> {
+  if (video && stream) return video
+  opening ??= (async () => {
+    const el = document.createElement('video')
+    el.setAttribute('aria-hidden', 'true')
+    // In the page, invisible: some browsers stop decoding a detached video.
+    Object.assign(el.style, { position: 'fixed', left: '0', top: '0', width: '2px', height: '2px', opacity: '0', pointerEvents: 'none' })
+    document.body.appendChild(el)
+    try {
+      if (simForced()) {
+        const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 240 })
+        const ctx = canvas.getContext('2d')
+        const paint = () => {
+          if (!ctx) return
+          ctx.fillStyle = 'rgb(140,140,140)'
+          ctx.fillRect(0, 0, canvas.width, canvas.height)
+        }
+        paint()
+        stream = canvas.captureStream(30)
+        simTimer = setInterval(paint, SIM_FRAME_MS)
+      } else {
+        if (!navigator.mediaDevices?.getUserMedia) throw new CameraError('unsupported', 'getUserMedia unavailable')
+        stream = await openCamera()
+      }
+      await attachStream(el, stream)
+      video = el
+      return el
+    } catch (err) {
+      el.remove()
+      closeStream()
+      throw classify(err)
+    }
+  })().finally(() => {
+    opening = null
+  })
+  return opening
+}
+
+function closeStream(): void {
+  if (simTimer !== null) clearInterval(simTimer)
+  simTimer = null
+  if (stream) stopCamera(stream)
+  stream = null
+  if (video) {
+    video.srcObject = null
+    video.remove()
+    video = null
+  }
+}
+
+function startEstimator(id: ProviderId): Promise<RunningEstimator> {
+  const running = estimators.get(id)
+  if (running) return Promise.resolve(running)
+  let pending = starting.get(id)
+  if (!pending) {
+    pending = (async () => {
+      const el = await openVideo()
+      const provider = createProvider(id)
+      const est = new RunningEstimator(provider)
+      try {
+        await provider.start(el)
+      } catch (err) {
+        est.stop()
+        throw new CameraError('other', err instanceof Error ? err.message : String(err))
+      }
+      // The camera may have been released while the model loaded.
+      if (!video) {
+        est.stop()
+        throw new CameraError('other', 'camera released during start-up')
+      }
+      estimators.set(id, est)
+      return est
+    })().finally(() => starting.delete(id))
+    starting.set(id, pending)
+  }
+  return pending
+}
+
+/**
+ * Opens the camera and the session's estimator (no-op when running): the
+ * calibrated one if there is one, else MediaPipe. Rejects with a CameraError.
+ */
+export async function startGaze(): Promise<Estimator> {
+  const id = active ?? primaryId()
+  const est = await startEstimator(id)
+  active ??= id
+  return est
+}
+
+/**
+ * Starts the other estimators a calibration compares, in the background. One
+ * that fails to start is simply left out (the session goes on without it).
+ */
+export function startCandidates(): void {
+  for (const id of candidateIds()) startEstimator(id).catch((err: unknown) => console.warn(`[session] ${id} unavailable`, err))
+}
+
+/** Estimators running now, the session's own first. */
+export function runningEstimators(): Estimator[] {
+  const list = [...estimators.values()]
+  return list.sort((a, b) => Number(b.id === active) - Number(a.id === active))
+}
+
+/** The estimator that feeds the screens: the calibrated one, else the first started. */
+export function activeEstimator(): Estimator | null {
+  return (active && estimators.get(active)) || null
+}
+
+/** Keeps `id` for the readings and stops the others (decision 0002). */
+export function chooseEstimator(id: ProviderId): void {
+  if (!estimators.has(id)) return
+  active = id
+  for (const [other, est] of estimators) {
+    if (other === id) continue
+    est.stop()
+    estimators.delete(other)
+  }
+}
+
+/** The camera stream, for a preview. Null when the camera is off or simulated. */
+export function currentStream(): MediaStream | null {
+  return simForced() ? null : stream
+}
+
+/** Mean picture brightness 0-255, measured at most twice a second and discarded. */
+export function lightLevel(): number | null {
+  if (!video) return null
+  const now = performance.now()
+  luma ??= { probe: new LumaProbe(), value: null, at: -Infinity }
+  if (now - luma.at > 500) {
+    luma.at = now
+    try {
+      luma.value = luma.probe.measure(video)
+    } catch {
+      luma.value = null
+    }
+  }
+  return luma.value
+}
+
+/** True when the readings can use measured gaze now: an estimator running and calibrated. */
 export function gazeReady(): boolean {
-  return !simForced() && !!provider?.running && !!calibration && !!provider.model
+  const est = activeEstimator()
+  return !!est && !!calibration && calibration.estimator === est.id && est.provider.isCalibrated()
 }
 
 export function currentCalibration(): GazeCalibration | null {
@@ -55,13 +326,18 @@ export function currentCalibration(): GazeCalibration | null {
 
 export function setCalibration(c: GazeCalibration | null): void {
   calibration = c
-  provider?.setModel(c?.model ?? null)
 }
 
-/** Turns the camera off and forgets the calibration. Call when the assessment ends. */
+/** Turns the camera off, stops every estimator and forgets the calibration. Call when the assessment ends. */
 export function releaseGaze(): void {
-  provider?.stop()
-  setCalibration(null)
+  for (const est of estimators.values()) est.stop()
+  estimators.clear()
+  active = null
+  calibration = null
+  luma = null
+  setTruthTarget(null)
+  // An estimator still loading finds the video gone and stops itself.
+  closeStream()
 }
 
 export function noteDistanceCm(cm: number | null): void {
@@ -71,7 +347,7 @@ export function noteDistanceCm(cm: number | null): void {
 /**
  * Geometry for degrees. The physical screen width is not exposed by browsers,
  * so it is assumed (DEFAULT_SCREEN_WIDTH_CM, a 13-14" laptop) unless the URL
- * gives `?screenCm=`; the distance is the one estimated from the iris spacing
+ * gives `?screenCm=`; the distance is the one estimated from the face width
  * in the environment check, or `?distCm=`, or 60 cm.
  */
 export function sessionGeometry(): ScreenGeometry {

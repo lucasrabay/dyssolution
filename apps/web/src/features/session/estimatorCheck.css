@@ -1,0 +1,81 @@
+/* Styles of the estimator check page (EstimatorCheck.tsx). */
+
+/* The video the estimators read from. It must stay rendered for frame
+   callbacks to fire, so it is shrunk and made invisible rather than hidden. */
+.processing-video {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 4px;
+  height: 4px;
+  opacity: 0.01;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.check {
+  max-width: 56rem;
+}
+
+.check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.check-actions button {
+  padding: 0.5rem 1rem;
+  font: inherit;
+}
+
+.check-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.check-table th,
+.check-table td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.check-table thead th {
+  color: var(--muted);
+  font-weight: normal;
+}
+
+.check-clock {
+  color: var(--muted);
+}
+
+/* The calibration dots cover the page, as the session screens will. */
+.check-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #ffffff;
+  cursor: none;
+}
+
+.check-dot {
+  position: absolute;
+  border-radius: 50%;
+  background: #191919;
+  transform: translate(-50%, -50%);
+  animation: check-dot-shrink linear forwards;
+}
+
+@keyframes check-dot-shrink {
+  from {
+    width: 46px;
+    height: 46px;
+  }
+  to {
+    width: 12px;
+    height: 12px;
+  }
+}

@@ -9,6 +9,6 @@
     "types": []
   },
   "include": ["src"],
-  // Browser code is checked by the web app, which has the DOM types.
+  // Checked with the DOM by tsconfig.browser.json.
   "exclude": ["src/browser"]
 }

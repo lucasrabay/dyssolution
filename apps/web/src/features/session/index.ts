@@ -1,7 +1,9 @@
 // Public face of the session feature (core pair). Other features import only
-// from this file. The components run the real camera, the MediaPipe estimator
-// and the calibration; with no calibrated estimator, or `?sim=1`, they play
-// simulated gaze and say so ('simulado').
+// from this file. The components run the camera and the estimators of
+// `@dyssolution/gaze/browser` (MediaPipe, and WebGazer when registered) and
+// the calibration; with `?sim=1` they run the package's simulated estimator,
+// and with no calibrated estimator they play a planned scanpath. Both of those
+// say so ('simulado').
 
 export type { LiveGaze, ReadingSessionProps, CalibrationFlowProps, EnvironmentCheckProps } from './types.ts'
 export { ReadingSession } from './ReadingSession.tsx'

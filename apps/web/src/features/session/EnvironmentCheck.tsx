@@ -1,14 +1,12 @@
 // Camera and microphone check before calibration: live preview with a face
-// oval (in memory only), light level, framing and distance, the effective
-// frame rate of the face tracker, and a microphone level meter.
+// oval (in memory only), light level, framing and distance from the face box
+// the estimator reports, its effective frame rate, and a microphone level meter.
 
 import {
   assessFraming,
   assessLight,
-  CameraError,
-  currentCameraStream,
   MIN_EFFECTIVE_HZ,
-  type FaceFrame,
+  type FaceBox,
   type Framing,
   type LightVerdict,
 } from '@dyssolution/gaze/browser'
@@ -16,7 +14,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fill } from '../../i18n/index.tsx'
 import { startVad, type Vad } from '../../lib/audio/vad.ts'
 import { Button, Screen } from '../../ui/components.tsx'
-import { gazeProvider, noteDistanceCm, simForced, startGaze } from './engine.ts'
+import { activeEstimator, CameraError, currentStream, lightLevel, noteDistanceCm, simForced, startGaze } from './engine.ts'
 import { useSessionStrings } from './strings.ts'
 import type { EnvironmentCheckProps } from './types.ts'
 import './session.css'
@@ -71,7 +69,7 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback }: Environm
   const [elapsed, setElapsed] = useState(0)
   const [attempt, setAttempt] = useState(0)
   const videoRef = useRef<HTMLVideoElement>(null)
-  const lastFrame = useRef<FaceFrame | null>(null)
+  const lastFace = useRef<FaceBox | null>(null)
   const lastFaceAt = useRef(-Infinity)
   const vadRef = useRef<Vad | null>(null)
   const micPeak = useRef<number | null>(null)
@@ -86,12 +84,14 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback }: Environm
     let unsubscribe: (() => void) | null = null
     setCam({ kind: 'starting' })
     startGaze()
-      .then((p) => {
+      .then((est) => {
         if (cancelled) return
         camRunningAt.current = performance.now()
-        unsubscribe = p.onFrame((f) => {
-          lastFrame.current = f
-          if (f.face) lastFaceAt.current = f.t
+        unsubscribe = est.onSample((sample) => {
+          const face = est.faceBox()
+          if (!face) return
+          lastFace.current = face
+          lastFaceAt.current = sample.t
         })
         setCam({ kind: 'running' })
       })
@@ -108,7 +108,7 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback }: Environm
   // Preview: a second <video> on the shared stream, never captured.
   useEffect(() => {
     const v = videoRef.current
-    const stream = currentCameraStream()
+    const stream = currentStream()
     if (cam.kind !== 'running' || !v || !stream) return
     v.srcObject = stream
     void v.play().catch(() => undefined)
@@ -146,8 +146,8 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback }: Environm
     const id = setInterval(() => {
       const now = performance.now()
       setElapsed(now - started.current.t)
-      const p = gazeProvider()
-      const face = lastFrame.current?.face ?? null
+      const est = activeEstimator()
+      const face = lastFace.current
       const faceSeen = now - lastFaceAt.current < 1000
       const framing = faceSeen && face ? assessFraming(face) : null
       if (framing) noteDistanceCm(framing.distanceCm)
@@ -157,8 +157,8 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback }: Environm
       setLive({
         faceSeen,
         framing,
-        light: p.running ? assessLight(p.lightLevel()) : null,
-        hz: settled ? p.effectiveHz() : null,
+        light: est ? assessLight(lightLevel()) : null,
+        hz: settled && est ? est.effectiveHz() : null,
         micDb: db,
         micHeard: heard.current || (vadRef.current?.speaking() ?? false),
       })
@@ -172,7 +172,7 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback }: Environm
   const lightOk = live.light === 'ok'
   const hzOk = live.hz !== null && live.hz >= MIN_EFFECTIVE_HZ
   const micOk = !needsMic || (mic === 'running' && live.micHeard)
-  const ready = needsCamera ? camOk && centered && distOk && lightOk && hzOk && !live.framing?.turned && micOk : micOk
+  const ready = needsCamera ? camOk && centered && distOk && lightOk && hzOk && micOk : micOk
 
   const coach = (() => {
     if (needsCamera && cam.kind === 'running') {
@@ -182,7 +182,6 @@ function RealEnvironment({ needsCamera, needsMic, onDone, onFallback }: Environm
       if (live.framing?.distance === 'perto') return s.coachNear
       if (live.framing?.distance === 'longe') return s.coachFar
       if (!centered) return s.coachCenter
-      if (live.framing?.turned) return s.coachTurned
       if (live.hz !== null && !hzOk) return s.coachSlow
     }
     if (needsMic && mic === 'running' && !live.micHeard) return s.coachMic

@@ -3,8 +3,12 @@
 // at the end the full analysis on the real layout -> a SessionRecord with
 // measures and quality, plus the time per line.
 //
-// When the estimator is not running and calibrated, or the URL has `?sim=1`,
-// simulated gaze is played instead and everything is labelled 'simulado'.
+// The gaze comes from the estimator the calibration kept (engine.ts). With
+// `?sim=1` that is the gaze package's simulated estimator, which this
+// component feeds a planned reading scanpath as the "true" eye position, so
+// the whole pipeline runs; the result is labelled 'simulado'. When no
+// estimator is running and calibrated (voice-only, calibration skipped), a
+// planned scanpath is played and analysed directly, also 'simulado'.
 // Raw samples stay in this component's memory and are dropped at the end.
 
 import {
@@ -18,11 +22,11 @@ import {
   type SessionRecord,
   type TextLayout,
 } from '@dyssolution/gaze'
-import { GazeWatchdog, lineTimesMs, OnlineSweepCounter, type WatchdogReason } from '@dyssolution/gaze/browser'
+import { GazeWatchdog, lineTimesMs, OnlineSweepCounter, setTruthTarget, type WatchdogReason } from '@dyssolution/gaze/browser'
 import { mulberry32, planReadingScanpath, plannedPositionAt, sampleScanpath, type PlannedFixation } from '@dyssolution/gaze/testing'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Button } from '../../ui/components.tsx'
-import { currentCalibration, gazeProvider, gazeReady, sessionGeometry } from './engine.ts'
+import { activeEstimator, contractEstimator, currentCalibration, gazeReady, sessionGeometry, simForced } from './engine.ts'
 import { measureLayout } from './layout.ts'
 import { useSessionStrings } from './strings.ts'
 import type { LiveGaze, ReadingSessionProps } from './types.ts'
@@ -98,9 +102,9 @@ export function ReadingSession({ text, fontPx = 32, onLayout, onLiveGaze, onDone
   useEffect(() => {
     const layout = layoutRef.current
     const block = blockRef.current
-    realRef.current = gazeReady()
-    if (!layout || !block || !realRef.current) return
-    const provider = gazeProvider()
+    const estimator = gazeReady() ? activeEstimator() : null
+    realRef.current = estimator !== null
+    if (!layout || !block || !estimator) return
     let origin = block.getBoundingClientRect()
     const onResize = () => {
       origin = block.getBoundingClientRect()
@@ -116,7 +120,18 @@ export function ReadingSession({ text, fontPx = 32, onLayout, onLiveGaze, onDone
       off()
       cb.current.onUnmeasurable(cb.current.reasons[reason])
     }
-    const off = provider.onSample((g) => {
+    // `?sim=1`: the simulated estimator follows a planned reader over the real text.
+    let simRaf = 0
+    if (simForced()) {
+      const plan = planReadingScanpath(layout, mulberry32(7), { fixationMs: [180, 320], saccadeMs: 30, regressionProb: 0.08 })
+      const drive = () => {
+        const p = plannedPositionAt(plan.fixations, performance.now() - startRef.current)
+        if (p) setTruthTarget({ x: origin.left + p.x, y: origin.top + p.y })
+        simRaf = requestAnimationFrame(drive)
+      }
+      simRaf = requestAnimationFrame(drive)
+    }
+    const off = estimator.onSample((g) => {
       if (stopped || doneRef.current) return
       const valid = g.x !== null && g.y !== null
       const x = valid ? (g.x as number) - origin.left : null
@@ -137,6 +152,8 @@ export function ReadingSession({ text, fontPx = 32, onLayout, onLiveGaze, onDone
       stopped = true
       off()
       clearInterval(timer)
+      cancelAnimationFrame(simRaf)
+      setTruthTarget(null)
       removeEventListener('resize', onResize)
       removeEventListener('scroll', onResize, true)
     }
@@ -169,12 +186,12 @@ export function ReadingSession({ text, fontPx = 32, onLayout, onLiveGaze, onDone
     if (realRef.current) {
       const cal = currentCalibration()
       const { record, lineTimesMs: times } = buildRecord(text.id, samplesRef.current, layout, cal?.geometry ?? sessionGeometry(), startT, endT, {
-        estimator: gazeProvider().id,
+        estimator: contractEstimator(activeEstimator()?.id ?? 'mediapipe'),
         accuracyDeg: cal?.accuracyDeg ?? null,
         correctLinePct: cal?.correctLinePct ?? null,
       })
       samplesRef.current = []
-      cb.current.onDone(record, { provenance: 'real', lineTimesMs: times })
+      cb.current.onDone(record, { provenance: simForced() ? 'simulado' : 'real', lineTimesMs: times })
       return
     }
     // Simulated: sample the planned scanpath like a 30 Hz tracker up to now, and analyse it.
