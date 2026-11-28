@@ -46,6 +46,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T16](#t16--short-session-for-trying-the-app-out-lucas) | 11-28 | simulated reader | `?short=1`: one text aloud, one silent | Pass: 7 screens for an adult, was 36 |
 | [T17](#t17--first-real-session-with-a-data-file) | 11-28 | manual, real reader | Full adult session, camera and voice | "Could not be measured", wrongly: 0% of lines shown for 72% |
 | [T18](#t18--usability-walk-at-two-screen-sizes) | 11-28 | automated | Whole flow captured at 1440×900 and 1366×768 | 13 findings; reading screen scrolls at 768 px |
+| [T24](#t24--short-session-button-on-setup) | 11-28 | automated | "Sessão curta de teste" button on setup | Pass |
 
 ---
 
@@ -256,6 +257,15 @@ Every test of the app goes here: automated runs, simulated readers, and people t
   - **Above the fold at 1366×768:** "Começar avaliação" is visible on setup without scrolling.
 - **Problems:** see `docs/ux/usability-review.md`. The one that touches measurement: **at 1366×768 the reading page is 821 px tall** (the privacy badge under the stage), so it can scroll while the child reads. → open
 - **Files:** `T18-usability-walk/` (`driver.mjs` reruns it: start `npm run dev`, then `node driver.mjs <folder for the screenshots> 1366x768`)
+
+### T24 · Short-session button on setup
+- **Date / build:** 2026-11-28 · branch `product/short-session-button` (numbered after #42's T19–T23)
+- **Kind:** automated (`e2e/short-session-button.spec.ts`, production build, headless Chrome)
+- **Outcome:**
+  - **Short button:** "Sessão curta de teste" starts the session with `?short=1` and keeps the other switches (`?sim=1`).
+  - **Main button:** "Começar avaliação" clears `?short=1`, so a session is always the one its button says.
+  - **Checks:** no page errors; `npm run check` passes.
+- **Problems:** none.
 
 ---
 
