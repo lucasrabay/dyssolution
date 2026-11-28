@@ -2,6 +2,8 @@
   "files": [],
   "references": [
     { "path": "./packages/gaze" },
+    { "path": "./packages/gaze/tsconfig.browser.json" },
+    { "path": "./packages/gaze-webgazer" },
     { "path": "./apps/api" },
     { "path": "./apps/web" }
   ]

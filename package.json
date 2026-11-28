@@ -12,17 +12,23 @@
     "packages/*"
   ],
   "scripts": {
+    "prepare-assets": "node scripts/prepare-assets.mjs",
+    "postinstall": "node scripts/prepare-assets.mjs",
+    "predev": "node scripts/prepare-assets.mjs",
     "dev": "node scripts/dev.mjs",
     "dev:web": "npm run dev -w @dyssolution/web",
     "dev:api": "npm run dev -w @dyssolution/api",
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
+    "prebuild": "node scripts/prepare-assets.mjs",
     "build": "npm run build -w @dyssolution/web",
+    "e2e": "playwright test",
     "smoke": "node apps/api/src/smoke.ts",
     "check": "npm run typecheck && npm test && npm run build && npm run smoke"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@types/node": "24.19.4",
     "typescript": "7.0.2",
     "vitest": "5.1.1"
