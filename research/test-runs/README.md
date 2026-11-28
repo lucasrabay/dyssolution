@@ -36,6 +36,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T06](#t06--simulated-dyslexic-reader-44-wcpm) | 11-28 | simulated reader | Dyslexic reader, 3º ano | Both indicators found |
 | [T07](#t07--narration-studio) | 11-28 | automated | Record → save → import one line | Pass |
 | [T08](#t08--team-members-first-impressions) | 11-28 | manual, team member | First impressions while building | 5 changes made |
+| [T09](#t09--human-narration-recorded-and-played-in-the-flow) | 11-28 | manual + automated | Team member records the 3 instructions | Pass: all 3 recorded, played in the flow |
 
 ---
 
@@ -131,6 +132,19 @@ Every test of the app goes here: automated runs, simulated readers, and people t
   - **The voice was creepy** → natural voice (#28), then human narration (#31).
   - **The product name** → Dyssolution.
 
+### T09 · Human narration, recorded and played in the flow
+- **Date / build:** 2026-11-28 · PR #31
+- **Kind:** manual, team member (recording), then automated (headless Chrome, `?sim=1`)
+- **What we did:**
+  - a team member recorded the 3 lines in `npm run voice -- studio`, re-recording one (`reading.oral.intro`, saved twice);
+  - we measured the files;
+  - we walked the flow to the oral-reading intro.
+- **Outcome:**
+  - **Files:** oral intro 6.6 s, next 3.8 s, silent intro 6.0 s.
+  - **Loudness:** −19.4, −18.2 and −19.2 LUFS (even); peaks at −2.3 dB (no clipping); silence trimmed.
+  - **In the app:** the intro fetched `/audio/pt/reading.oral.intro.mp3` instead of the synthetic voice, with no errors.
+- **Problems:** none in the files. A person still needs to listen to the voice in a real session.
+
 ---
 
 ## Open problems
@@ -152,3 +166,4 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | T01 | Duplicate footer, repeated button, table headers, near-empty page | #24 |
 | T03 | Novelty voice "Eddy" spoke the instructions | #28 |
 | T08 | Task games, technical result screen, Terminei button | #19, #24, #27 |
+| T03 | Synthetic voice disliked | Human narration, #31 (T09) |
