@@ -57,6 +57,15 @@ describe('estimateScreenWidth', () => {
     expect(estimateScreenWidth({ platform: 'mac', widthPx: 1920, heightPx: 1080, devicePixelRatio: 1 })!.source).toBe('os-scaling')
   })
 
+  it('widens the margin for a MacBook at a scaled resolution, which it gets about 17% too wide', () => {
+    const scaled = estimateScreenWidth({ platform: 'mac', widthPx: 1680, heightPx: 1050, devicePixelRatio: 2 })!
+    const real = widthOf(13.3, 16, 10)
+    expect(scaled.marginPct).toBe(20)
+    expect(Math.abs(errorPct(scaled.widthCm, real))).toBeGreaterThan(15)
+    expect(Math.abs(errorPct(scaled.widthCm, real))).toBeLessThanOrEqual(scaled.marginPct)
+    expect(estimateScreenWidth({ platform: 'mac', widthPx: 1440, heightPx: 900, devicePixelRatio: 2 })!.marginPct).toBe(5)
+  })
+
   it('gives nothing for an empty reading', () => {
     expect(estimateScreenWidth({ platform: 'windows', widthPx: 0, heightPx: 0, devicePixelRatio: 1 })).toBeNull()
   })

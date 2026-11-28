@@ -12,11 +12,19 @@
 //     135 CSS px per inch, and scales 14" 1080p ones to about 126: about 130.
 //     The Windows figure was 28% off on the 11.6" one, which the tests caught.
 // So the width in CSS px over a density per platform gives the width in cm.
-// It is off when the person changed the display scaling or the browser zoom.
+//
 // Expected error, worked out for common screens in screenSize.test.ts: within
-// about 8% on laptops and Chromebooks, up to about 12% on common monitors.
-// That beats the fixed 30 cm assumed before, which was 43-50% off on a 24-27"
-// monitor.
+// about 8% on laptops and Chromebooks at their default scaling, and up to
+// about 12% on common monitors. That beats the fixed 30 cm assumed before,
+// which was 43-50% off on a 24-27" monitor.
+//
+// The estimate is off when the person changed the display scaling or the
+// browser zoom. A MacBook at a scaled resolution ("More Space") comes out about
+// 17% too wide, so a MacBook at a width that is not a default gets a wider
+// margin.
+//
+// The estimate is for the degrees only (engine.ts, sessionGeometry). It never
+// goes into the session record, whose screen width means measured or nothing.
 
 export type Platform = 'mac' | 'windows' | 'linux' | 'chromeos' | 'other'
 
@@ -45,6 +53,9 @@ export const CHROMEOS_PPI = 130
 /** CSS px per inch on other screens at the operating system's recommended scaling. */
 export const OS_SCALED_PPI = 105
 
+/** Default "looks like" widths of MacBook built-in screens: 13.3", 13.6", 14.2", 15.3" and 16.2". */
+const MACBOOK_DEFAULT_WIDTHS = [1440, 1470, 1512, 1710, 1728]
+
 /** MacBook screens are 16:10 or a little taller; external monitors are mostly 16:9 or wider. */
 function looksLikeMacBook(r: ScreenReading): boolean {
   const aspect = r.widthPx / r.heightPx
@@ -54,7 +65,8 @@ function looksLikeMacBook(r: ScreenReading): boolean {
 export function estimateScreenWidth(r: ScreenReading): ScreenSizeEstimate | null {
   if (!(r.widthPx > 0) || !(r.heightPx > 0)) return null
   if (looksLikeMacBook(r)) {
-    return { widthCm: round1((r.widthPx / MAC_BUILTIN_PPI) * CM_PER_INCH), source: 'mac-builtin', marginPct: 5 }
+    const atDefault = MACBOOK_DEFAULT_WIDTHS.includes(r.widthPx)
+    return { widthCm: round1((r.widthPx / MAC_BUILTIN_PPI) * CM_PER_INCH), source: 'mac-builtin', marginPct: atDefault ? 5 : 20 }
   }
   if (r.platform === 'chromeos') {
     return { widthCm: round1((r.widthPx / CHROMEOS_PPI) * CM_PER_INCH), source: 'chromeos', marginPct: 10 }

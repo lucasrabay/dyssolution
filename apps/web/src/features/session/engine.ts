@@ -367,7 +367,8 @@ export function noteReading(reading: ReadingRecord): void {
 export function sessionRecord(of: readonly ReadingRecord[] = readings): SessionRecord {
   return assembleSessionRecord({
     startedAt: startedAt ?? new Date().toISOString(),
-    screen: { widthCm: screenWidthCm ?? estimatedScreen()?.widthCm ?? null, distanceCm },
+    // Measured or given values only: an estimate would hide that it was guessed (contract.ts, SessionRecord.screen).
+    screen: { widthCm: screenWidthCm, distanceCm },
     check,
     readings: of,
   })
@@ -427,16 +428,34 @@ export function estimatedScreen(): ScreenSizeEstimate | null {
  * width in the environment check, or `?distCm=`, or the assumed one.
  */
 export function sessionGeometry(): ScreenGeometry {
-  const q = params()
-  const num = (k: string) => {
-    const v = Number(q.get(k))
-    return Number.isFinite(v) && v > 0 ? v : null
-  }
   return screenGeometry({
     screenWidthPx: window.screen.width,
-    screenWidthCm: num('screenCm') ?? screenWidthCm ?? estimatedScreen()?.widthCm ?? null,
-    distanceCm: num('distCm') ?? distanceCm,
+    screenWidthCm: screenWidthInUse().widthCm,
+    distanceCm: urlNumber('distCm') ?? distanceCm,
   })
+}
+
+/**
+ * given      `?screenCm=` in the address
+ * measured   measured during onboarding (setScreenWidthCm)
+ * estimated  estimated from the platform and the screen's size in CSS px
+ * assumed    none of these: ASSUMED_SCREEN of the gaze package is used
+ */
+export type ScreenWidthSource = 'given' | 'measured' | 'estimated' | 'assumed'
+
+/** The screen width the degrees are computed with, and where it came from. Null width means the assumed one. */
+export function screenWidthInUse(): { widthCm: number | null; source: ScreenWidthSource } {
+  const given = urlNumber('screenCm')
+  if (given !== null) return { widthCm: given, source: 'given' }
+  if (screenWidthCm !== null) return { widthCm: screenWidthCm, source: 'measured' }
+  const estimate = estimatedScreen()
+  if (estimate) return { widthCm: estimate.widthCm, source: 'estimated' }
+  return { widthCm: null, source: 'assumed' }
+}
+
+function urlNumber(key: string): number | null {
+  const v = Number(params().get(key))
+  return Number.isFinite(v) && v > 0 ? v : null
 }
 
 if (typeof window !== 'undefined') window.addEventListener('pagehide', releaseGaze)
