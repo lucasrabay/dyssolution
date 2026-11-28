@@ -31,6 +31,14 @@ describe('PDF report content (decision 0007)', () => {
     expect(text).toContain('Tempo total')
     expect(text).toContain('Tempo por linha')
   })
+  it('says so when the session was the short one, and only then', () => {
+    const scored = scoreRecord(DEMO_RECORD_LOW)
+    const short = reportContent(DEMO_RECORD_LOW, scored, RESULT_STRINGS.pt, CLAIMS.pt, 'pt', new Date(), { short: true })
+    expect(JSON.stringify(short.blocks)).toContain(RESULT_STRINGS.pt.shortNote)
+    expect(RESULT_STRINGS.pt.shortNote).not.toMatch(FORBIDDEN)
+    const full = reportContent(DEMO_RECORD_LOW, scored, RESULT_STRINGS.pt, CLAIMS.pt, 'pt')
+    expect(JSON.stringify(full.blocks)).not.toContain(RESULT_STRINGS.pt.shortNote)
+  })
   it('a reading that could not be measured shows reasons, not measures', () => {
     const c = reportContent(DEMO_RECORD_INCONCLUSIVE, scoreRecord(DEMO_RECORD_INCONCLUSIVE), RESULT_STRINGS.pt, CLAIMS.pt, 'pt')
     const headings = c.blocks.filter((b) => b.kind === 'heading').map((b) => (b as { text: string }).text)

@@ -11,7 +11,7 @@ import { Button, Screen } from '../../ui/components.tsx'
 import type { ReadingTextResult, SilentReadingResult } from '../assessment/types.ts'
 import { usesCamera } from '../assessment/sensors.ts'
 import type { ModuleProps } from '../modules/types.ts'
-import { pickTexts, textTitle } from '../texts/index.ts'
+import { pickTexts, sessionTexts, shortSessionAsked, textTitle } from '../texts/index.ts'
 import { LiveReading, type LiveFinish } from './LiveReading.tsx'
 import { InstantReplay, PrerecordedOverlay } from './Playback.tsx'
 import type { PlayItem } from './player.ts'
@@ -31,7 +31,8 @@ type Phase =
 export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<SilentReadingResult>) {
   const s = useReadingStrings()
   const { lang } = useLang()
-  const text = useMemo(() => pickTexts(setup).silent, [setup])
+  // With `?short=1` the text is cut to its first screens and has no question (../texts/short.ts).
+  const text = useMemo(() => sessionTexts(pickTexts(setup), shortSessionAsked(window.location.search)).silent, [setup])
   const [phase, setPhase] = useState<Phase>({ k: 'intro' })
   const [startedAt, setStartedAt] = useState(() => ({ iso: new Date().toISOString(), t: performance.now() }))
   const [replay, setReplay] = useState<PlayItem[] | null>(null)
@@ -81,7 +82,7 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
       text: r,
       assignableLinePct: assignableLinePct(r.session, r.lineCount),
     }
-    setPhase({ k: 'question', result })
+    setPhase({ k: text.question ? 'question' : 'done', result })
   }
 
   let body
@@ -132,7 +133,7 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
       break
     case 'question': {
       const result = phase.result
-      body = (
+      body = text.question && (
         <ComprehensionCheck
           question={text.question}
           onAnswer={(correct) => setPhase({ k: 'done', result: { ...result, text: { ...result.text, comprehensionCorrect: correct } } })}
