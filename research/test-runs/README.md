@@ -42,6 +42,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T12](#t12--screen-width-estimate-vitor-pr-34) | 11-28 | automated | Screen width estimated, not assumed | e2e fail: record carries the estimate |
 | [T13](#t13--new-logo-in-the-app-favicon-and-pdf) | 11-28 | automated | New D mark in app, favicon, PDF | Pass, all 4 directions |
 | [T14](#t14--keep-still-and-glasses-notes-vitor) | 11-28 | automated | Keep-still and glasses notes on the camera check | Pass |
+| [T15](#t15--usability-walk-at-two-screen-sizes) | 11-28 | automated | Whole flow captured at 1440×900 and 1366×768 | 13 findings; reading screen scrolls at 768 px |
 
 ---
 
@@ -198,6 +199,16 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 - **Outcome:** both notes show on the camera check, real and `?sim=1`, only when the camera is used. `npm run check` 540 tests; CI check and e2e pass.
 - **Problems:** none found. Still to see with a real reader: whether "fique parado" holds through a whole session, and how often readers take their glasses off.
 
+### T15 · Usability walk at two screen sizes
+- **Date / build:** 2026-11-28 · main 02dd31d
+- **Kind:** automated (headless Chrome, `?sim=1`, fake camera and microphone, Enter only, first answer clicked)
+- **What we did:** walked setup → result twice, at 1440×900 and 1366×768, and captured all 20 screens. We then measured font sizes and checked what fits above the fold.
+- **Outcome:**
+  - **Timing and errors:** 141 s per walk; no page errors.
+  - **Font size:** smallest 13 px.
+  - **Above the fold at 1366×768:** "Começar avaliação" is visible on setup without scrolling.
+- **Problems:** see `docs/ux/usability-review.md`. The one that touches measurement: **at 1366×768 the reading page is 821 px tall** (the privacy badge under the stage), so it can scroll while the child reads. → open
+
 ---
 
 ## Open problems
@@ -209,7 +220,8 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | T05, T06 | Eye–voice span can't be judged with a looped fake microphone | Test with a team member reading aloud |
 | T04 | After a failed calibration, camera-only still offers "só com voz" | Offer redo, or end without gaze |
 | T04 | Camera-only measures one silent text, not three | Read the oral texts silently in that mode |
-| T02 | Questions and the hand-off screen need a click | Number the answers (keys 1–3)? |
+| T02, T15 | Questions and the hand-off screen need a click | Equal full-width answers with keys 1–3 (review #3) |
+| T15 | Reading page scrolls at 1366×768; operator buttons on the child's screens | `docs/ux/usability-review.md` #1, #2 |
 | — | No test with a real reader yet | Team members first; children only after CEP approval |
 | T10, T12 | Session file not yet tried on a real session; screen size assumed (estimate pending in #34) | First team-member session: check the file, write the monitor size in `note` |
 
