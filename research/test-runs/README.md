@@ -44,6 +44,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T14](#t14--keep-still-and-glasses-notes-vitor) | 11-28 | automated | Keep-still and glasses notes on the camera check | Pass |
 
 | [T16](#t16--sober-clinical-ui-changes) | 11-28 | automated | Review items 2–13 implemented, flow re-walked | Pass; awaiting team test |
+| [T17](#t17--team-member-session-calibration-failed-twice) | 11-28 | manual, team member | Real session on the sober-UI branch | Calibration failed twice; cause not recorded |
 ---
 
 ### T01 · Result screen and PDF report (demo records)
@@ -210,12 +211,34 @@ Every test of the app goes here: automated runs, simulated readers, and people t
   - **Hand-off:** the result opens only after a one-second hold.
 - **Problems:** none in the run; the team's hand test is still to come.
 
+### T17 · Team member session: calibration failed twice
+- **Date / build:** 2026-11-28, about 14:34 · branch `product/sober-clinical-ui` under `npm run dev`
+- **Kind:** manual, team member (adult)
+- **Setup:** camera + voice, MacBook (Apple M5), Chrome
+- **What happened:**
+  - the reader followed the dots;
+  - the app said "Vamos tentar mais uma vez" and ran the calibration again by itself;
+  - after the second round it showed the failure screen ("Vamos tentar de novo");
+  - the reader thought they had done something wrong.
+- **What we know:**
+  - **Pass rules:** a round fails if the camera frames could not be fitted, if the error on the 5 check dots is above 4°, or if the moving-dot check puts the gaze on the right line less than 80% of the time;
+  - **Retry:** the first failure retries automatically; the second shows the screen.
+  - The dev-server log has no errors.
+- **What we don't know:** which of the three reasons it was. The session never reached the result, so no session file was saved. On this branch the degrees are folded under "Para quem aplica", so nobody saw them.
+- **Problems:**
+  - a failure leaves no record;
+  - the failure screen does not say it is not the reader's fault, or what to change;
+  - the automatic retry looks like the reader is being asked to redo it.
+
+  → open
+
 ---
 
 ## Open problems
 
 | From | Problem | Next step |
 |---|---|---|
+| T17 | A failed calibration leaves no record and reads as the reader's fault | Save the session file on failure too; say why in plain words, with one tip per reason |
 | T05 | A reader at 70–80% of the reference speed shows no indicator | Research pair: review the 0.7 cutoff against Brazilian norms |
 | T06 | The simulated dyslexic profile gives too-long fixations (813 ms) | Tune the profile: more, shorter fixations |
 | T05, T06 | Eye–voice span can't be judged with a looped fake microphone | Test with a team member reading aloud |
