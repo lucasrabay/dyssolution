@@ -5,13 +5,11 @@
 import type { ReadingText, TextLayout } from '@dyssolution/gaze'
 import type { TextGazeRecord } from '../assessment/types.ts'
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
-import { Button } from '../../ui/components.tsx'
 import type { Provenance } from '../assessment/types.ts'
-import { ReadingSession, type LiveGaze } from '../session/index.ts'
+import { ReadingDone, ReadingSession, type LiveGaze } from '../session/index.ts'
 import type { Vad } from '../../lib/audio/vad.ts'
 import { newRunId, type Broadcaster, type TextMessage } from './channel.ts'
 import { traceReadingMs, traceSpanMs } from './player.ts'
-import { useReadingStrings } from './strings.ts'
 import { buildWordMap, clipSegments, normalizeGaze, voicePosAt, type ReadingTrace, type TraceGaze } from './timeline.ts'
 
 /** Frames to the observer at most this often. */
@@ -158,7 +156,6 @@ export function LiveReading({ text, kind, camera, voice, broadcaster, meta, onFi
  * gaze session (features/session), with no camera behind it.
  */
 export function VoiceReadingStage({ text, fontPx = 32, onReady, onDone }: { text: ReadingText; fontPx?: number; onReady: () => void; onDone: () => void }) {
-  const s = useReadingStrings()
   const ready = useRef(onReady)
   ready.current = onReady
   useLayoutEffect(() => ready.current(), [text])
@@ -173,7 +170,7 @@ export function VoiceReadingStage({ text, fontPx = 32, onReady, onDone }: { text
           </p>
         ))}
       </div>
-      <Button onClick={onDone} className="reading-done">{s.finished}</Button>
+      <ReadingDone onDone={onDone} />
     </div>
   )
 }

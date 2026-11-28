@@ -7,11 +7,11 @@ import { defineCues } from '../../lib/audio/cues.ts'
 export const useReadingStrings = defineStrings('reading', {
   pt: {
     oralTitle: 'Leitura em voz alta',
-    oralLead: 'Vamos ler alguns textos em voz alta. Leia do seu jeito, sem pressa. Alguns textos continuam na tela seguinte: toque em “Terminei” no fim de cada tela.',
+    oralLead: 'Vamos ler alguns textos em voz alta. Leia do seu jeito, sem pressa. Alguns textos continuam na tela seguinte: aperte Enter no fim de cada tela.',
     questionLead: 'Sobre o texto que você acabou de ler:',
     screenOf: '{title}, tela {n} de {m}',
     silentTitle: 'Leitura silenciosa',
-    silentLead: 'Agora leia este texto só com os olhos, sem falar. Toque em “Terminei” no fim de cada tela.',
+    silentLead: 'Agora leia este texto só com os olhos, sem falar. Aperte Enter no fim de cada tela.',
     start: 'Começar',
     startWarmup: 'Começar com um texto de aquecimento',
     skipModule: 'Pular esta etapa',
@@ -82,11 +82,11 @@ export const useReadingStrings = defineStrings('reading', {
   },
   en: {
     oralTitle: 'Reading aloud',
-    oralLead: 'We will read a few texts aloud. Read your own way, no rush. Some texts go on to the next screen: tap “Done” at the end of each screen.',
+    oralLead: 'We will read a few texts aloud. Read your own way, no rush. Some texts go on to the next screen: press Enter at the end of each screen.',
     questionLead: 'About the text you just read:',
     screenOf: '{title}, screen {n} of {m}',
     silentTitle: 'Silent reading',
-    silentLead: 'Now read this text with your eyes only, without speaking. Tap “Done” at the end of each screen.',
+    silentLead: 'Now read this text with your eyes only, without speaking. Press Enter at the end of each screen.',
     start: 'Start',
     startWarmup: 'Start with a warm-up text',
     skipModule: 'Skip this step',
@@ -157,12 +157,12 @@ export const useReadingStrings = defineStrings('reading', {
 
 export const READING_CUES = defineCues({
   'reading.oral.intro': {
-    pt: 'Vamos ler em voz alta. Leia do seu jeito, sem pressa. Quando terminar, toque em Terminei.',
-    en: 'Let us read aloud. Read your own way, no rush. When you finish, tap Done.',
+    pt: 'Vamos ler em voz alta. Leia do seu jeito, sem pressa. Quando terminar, aperte Enter.',
+    en: 'Let us read aloud. Read your own way, no rush. When you finish, press Enter.',
   },
   'reading.oral.next': { pt: 'Muito bem! Vamos para o próximo texto.', en: 'Well done! On to the next text.' },
   'reading.silent.intro': {
-    pt: 'Agora leia só com os olhos, sem falar. Quando terminar, toque em Terminei.',
-    en: 'Now read with your eyes only, without speaking. When you finish, tap Done.',
+    pt: 'Agora leia só com os olhos, sem falar. Quando terminar, aperte Enter.',
+    en: 'Now read with your eyes only, without speaking. When you finish, press Enter.',
   },
 })

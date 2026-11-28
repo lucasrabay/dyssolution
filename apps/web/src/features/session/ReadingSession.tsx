@@ -16,10 +16,10 @@ import type { TextGazeRecord, TextGazeQuality } from '../assessment/types.ts'
 import { GazeWatchdog, lineTimesMs, OnlineSweepCounter, setTruthTarget, type WatchdogReason } from '@dyssolution/gaze/browser'
 import { mulberry32, planReadingScanpath, plannedPositionAt, sampleScanpath, type PlannedFixation } from '@dyssolution/gaze/testing'
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { Button } from '../../ui/components.tsx'
 import { activeEstimator, contractEstimator, currentCalibration, gazeReady, sessionGeometry, simForced } from './engine.ts'
 import { measureLayout } from './layout.ts'
 import { useSessionStrings } from './strings.ts'
+import { ReadingDone } from './ReadingDone.tsx'
 import type { LiveGaze, ReadingSessionProps } from './types.ts'
 import './session.css'
 
@@ -207,7 +207,7 @@ export function ReadingSession({ text, fontPx = 32, onLayout, onLiveGaze, onDone
           </p>
         ))}
       </div>
-      <Button onClick={finish} className="reading-done" autoFocus>{s.readDone}</Button>
+      <ReadingDone onDone={finish} />
     </div>
   )
 }

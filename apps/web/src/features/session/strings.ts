@@ -85,6 +85,7 @@ export const useSessionStrings = defineStrings('session', {
     calEstimatorOf: '{name} (de {n} comparados)',
 
     readDone: 'Terminei',
+    readDoneHint: 'quando terminar esta tela',
     unmeasNoFace: 'Perdemos o rosto de vista durante a leitura.',
     unmeasLowRate: 'A câmera ficou lenta demais para acompanhar o olhar.',
   },
@@ -170,6 +171,7 @@ export const useSessionStrings = defineStrings('session', {
     calEstimatorOf: '{name} (of {n} compared)',
 
     readDone: "I'm done",
+    readDoneHint: 'when you finish this screen',
     unmeasNoFace: 'We lost sight of the face during the reading.',
     unmeasLowRate: 'The camera became too slow to follow the eyes.',
   },
