@@ -47,7 +47,7 @@ This is literature only. None of it is a finding until a file in `research/findi
 
 ## What the evidence changes in the repository
 
-None of these edits have been made. Each is for the owning pair to decide.
+Applied on 28/11/2026 to `CLAUDE.md`, `docs/ux-brief.md` and `research/evidence.md`. The validation and fairness items are GitHub issues. `docs/claims.md` is unchanged: it needs a reviewer from each pair.
 
 - **`CLAUDE.md` and `docs/ux-brief.md`, layout rules.**
   - "24pt" is ambiguous: the evidence plateaus at 18 pt = 24 px, and CSS `24pt` is 32 px.
@@ -60,7 +60,7 @@ None of these edits have been made. Each is for the owning pair to decide.
 
 ## Corrections to `research/evidence.md`
 
-Each dossier ends with a "Corrections" section with the detail and suggested wording. The ones that would embarrass a pitch:
+All applied to `evidence.md` on 28/11/2026. Each dossier ends with a "Corrections" section with the detail. The ones that would have embarrassed a pitch:
 
 | Note | Problem |
 |---|---|
