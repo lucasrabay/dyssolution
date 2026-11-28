@@ -5,6 +5,7 @@
     { "path": "./packages/gaze/tsconfig.browser.json" },
     { "path": "./packages/gaze-webgazer" },
     { "path": "./apps/api" },
-    { "path": "./apps/web" }
+    { "path": "./apps/web" },
+    { "path": "./research/ablation" }
   ]
 }

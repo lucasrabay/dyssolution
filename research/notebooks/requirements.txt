@@ -1,0 +1,6 @@
+# Exact versions the ETDD70 ablation was run with (ablation_quality.py,
+# ablation_eval.py). The folds come from scikit-learn, so its version is part
+# of the result: change one only together with a rerun.
+numpy==2.3.1
+pandas==2.3.1
+scikit-learn==1.7.2
