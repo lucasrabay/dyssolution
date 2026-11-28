@@ -43,6 +43,7 @@ import {
   chooseEstimator,
   contractEstimator,
   runningEstimators,
+  screenWidthInUse,
   sessionGeometry,
   setCalibration,
   setCheck,
@@ -50,11 +51,22 @@ import {
   startCandidates,
   startGaze,
   type Estimator,
+  type ScreenWidthSource,
 } from './engine.ts'
 import { DOT_CHECK_PROBE, measureTextInPlace } from './layout.ts'
 import { useSessionStrings } from './strings.ts'
 import type { CalibrationFlowProps } from './types.ts'
 import './session.css'
+
+type SessionStrings = ReturnType<typeof useSessionStrings>
+
+/** The calibration note says where the screen width came from: guessed widths say so. */
+const SCREEN_NOTE: Record<ScreenWidthSource, (s: SessionStrings) => string> = {
+  given: (s) => s.calScreenMeasured,
+  measured: (s) => s.calScreenMeasured,
+  estimated: (s) => s.calScreenEstimated,
+  assumed: (s) => s.calAssumption,
+}
 
 /** Accuracy worse than this fails the calibration. Fixed in the gaze package, with the other limits. */
 const MAX_ACCURACY_DEG = CALIBRATION_LIMITS.maxAccuracyDeg
@@ -284,7 +296,7 @@ function RealCalibration({ probe, onDone, onFallback }: CalibrationFlowProps) {
         {simForced() && <p className="sess-cal-foot" role="note">{s.calSimulatedResult}</p>}
         <p className={`sess-cal-verdict ${o.passed ? 'is-ok' : 'is-bad'}`} role="status">{o.passed ? s.calPassed : failText}</p>
         <p className="sess-cal-foot">
-          {fill(s.calAssumption, { screen: o.geometry.screenWidthCm, dist: Math.round(o.geometry.distanceCm) })}
+          {fill(SCREEN_NOTE[screenWidthInUse().source](s), { screen: Math.round(o.geometry.screenWidthCm), dist: Math.round(o.geometry.distanceCm) })}
         </p>
         <div className="sess-cal-actions">
           {o.passed ? (
