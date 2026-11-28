@@ -1,0 +1,14 @@
+{
+  "name": "@dyssolution/gaze-webgazer",
+  "private": true,
+  "version": "0.0.0",
+  "description": "WebGazer (GPL-3.0-or-later) as a gaze estimator. The only workspace that depends on it; see docs/decisions/0002.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@dyssolution/gaze": "*",
+    "webgazer": "3.5.3"
+  }
+}
