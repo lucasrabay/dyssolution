@@ -284,7 +284,7 @@ function RealCalibration({ probe, onDone, onFallback }: CalibrationFlowProps) {
         {simForced() && <p className="sess-cal-foot" role="note">{s.calSimulatedResult}</p>}
         <p className={`sess-cal-verdict ${o.passed ? 'is-ok' : 'is-bad'}`} role="status">{o.passed ? s.calPassed : failText}</p>
         <p className="sess-cal-foot">
-          {fill(s.calAssumption, { screen: o.geometry.screenWidthCm, dist: Math.round(o.geometry.distanceCm) })}
+          {fill(s.calAssumption, { screen: Math.round(o.geometry.screenWidthCm), dist: Math.round(o.geometry.distanceCm) })}
         </p>
         <div className="sess-cal-actions">
           {o.passed ? (

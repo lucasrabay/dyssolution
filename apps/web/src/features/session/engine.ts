@@ -34,6 +34,7 @@ import {
 } from '@dyssolution/gaze/browser'
 import './providers.ts'
 import { assembleSessionRecord, NO_CHECK } from './record.ts'
+import { estimateScreenWidth, readScreen, type ScreenSizeEstimate } from './screenSize.ts'
 
 export interface GazeCalibration {
   /** The estimator that won the calibration and runs the readings. */
@@ -366,7 +367,7 @@ export function noteReading(reading: ReadingRecord): void {
 export function sessionRecord(of: readonly ReadingRecord[] = readings): SessionRecord {
   return assembleSessionRecord({
     startedAt: startedAt ?? new Date().toISOString(),
-    screen: { widthCm: screenWidthCm, distanceCm },
+    screen: { widthCm: screenWidthCm ?? estimatedScreen()?.widthCm ?? null, distanceCm },
     check,
     readings: of,
   })
@@ -408,11 +409,22 @@ export function noteDistanceCm(cm: number | null): void {
 }
 
 /**
+ * The screen's physical width estimated from the platform and its size in CSS
+ * px (./screenSize.ts), or null outside a browser. Approximate: within about 8%
+ * on laptops, more on monitors or when the display scaling was changed.
+ */
+export function estimatedScreen(): ScreenSizeEstimate | null {
+  if (typeof window === 'undefined' || !window.screen) return null
+  return estimateScreenWidth(readScreen())
+}
+
+/**
  * Geometry for degrees. The physical screen width is not exposed by browsers:
- * it is the one measured during onboarding (setScreenWidthCm), or `?screenCm=`,
- * or else assumed (ASSUMED_SCREEN in the gaze package, a 13-14" laptop). The
- * distance is the one estimated from the face width in the environment check,
- * or `?distCm=`, or the assumed one.
+ * it is `?screenCm=`, or the one measured during onboarding (setScreenWidthCm),
+ * or else estimated from the platform and the screen's size in CSS px
+ * (estimatedScreen), and only failing that assumed (ASSUMED_SCREEN in the gaze
+ * package, a 13-14" laptop). The distance is the one estimated from the face
+ * width in the environment check, or `?distCm=`, or the assumed one.
  */
 export function sessionGeometry(): ScreenGeometry {
   const q = params()
@@ -422,7 +434,7 @@ export function sessionGeometry(): ScreenGeometry {
   }
   return screenGeometry({
     screenWidthPx: window.screen.width,
-    screenWidthCm: num('screenCm') ?? screenWidthCm,
+    screenWidthCm: num('screenCm') ?? screenWidthCm ?? estimatedScreen()?.widthCm ?? null,
     distanceCm: num('distCm') ?? distanceCm,
   })
 }
