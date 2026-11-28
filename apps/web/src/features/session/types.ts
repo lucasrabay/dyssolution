@@ -43,6 +43,12 @@ export interface TextReadingProps {
   /** Font size in px; the fixed layout of docs/ux-brief.md §4. Default READING_FONT_PX. */
   fontPx?: number
   /**
+   * Whether a dot marks the first word before the text appears. True by
+   * default: a reading starts with the eyes on line 1. False for a screen that
+   * continues the text of the screen before it, which follows with no stop.
+   */
+  startMarker?: boolean
+  /**
    * Called when the text appears, which is when the reading's clock starts,
    * with line boxes relative to the text block.
    */

@@ -114,13 +114,23 @@ export interface ReadingTextResult {
   /** Whether the question after the text was answered right; absent or null when none was asked. */
   comprehensionCorrect?: boolean | null
 }
+/** Lines read with the camera, and how many of them the gaze put a time on. */
+export interface LineShare {
+  lines: number
+  timed: number
+}
+
 export interface OralReadingResult extends ModuleBase {
   texts: ReadingTextResult[]
+  /** Over the measured texts' screens (not the warm-up). Absent in records made before it was kept. */
+  lineShare?: LineShare | null
 }
 export interface SilentReadingResult extends ModuleBase {
   text: ReadingTextResult
   /** Share of lines that could be assigned, percent. */
   assignableLinePct: number | null
+  /** The same as counts, to pool with the reading aloud. Absent in records made before it was kept. */
+  lineShare?: LineShare | null
 }
 
 export interface QuestionnaireResult extends ModuleBase {

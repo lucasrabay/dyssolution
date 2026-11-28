@@ -10,13 +10,15 @@ import { useClaims } from '../../i18n/claims.ts'
 import { Button, SimulatedTag, BrandMark } from '../../ui/components.tsx'
 import type { AssessmentRecord } from '../assessment/types.ts'
 import { lastSessionRecord } from '../session/index.ts'
+import { shortSessionAsked } from '../texts/index.ts'
 import { DEMO_RECORD, DEMO_RECORD_INCONCLUSIVE, DEMO_RECORD_LOW } from './demo.ts'
 import { dateLabel, participantLine } from './format.ts'
 import { outcomeOf } from './outcome.ts'
 import { reasonText } from './parts.ts'
 import { reportContent } from './pdfContent.ts'
 import { publishReport } from './reportStore.ts'
-import { scoreRecord, voiceOnlyPossible } from './scoring.ts'
+import { QUALITY } from './references.ts'
+import { scoreRecord, sessionLinePct, voiceOnlyByDefault, voiceOnlyPossible } from './scoring.ts'
 import { buildSessionFile, calibrationFailuresOf, canSave, deviceInfo, downloadSessionFile, sessionFileName, shouldAutoSave } from './sessionFile.ts'
 import { useResultStrings } from './strings.ts'
 import { buildPayload, summaryText } from './summary.ts'
@@ -68,7 +70,9 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
   const c = useClaims()
   const { lang, setLang } = useLang()
   const record = useDemoSwitch(given)
-  const [voiceOnly, setVoiceOnly] = useState(false)
+  // Lines not followed while the camera was good: the voice-only result is shown first (voiceOnlyByDefault).
+  const linesOnly = useMemo(() => voiceOnlyByDefault(record), [record])
+  const [voiceOnly, setVoiceOnly] = useState(linesOnly)
   const [pdf, setPdf] = useState<PdfState>('idle')
 
   const scored = useMemo(() => scoreRecord(record, { ignoreGaze: voiceOnly }), [record, voiceOnly])
@@ -83,11 +87,13 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
   }, [payload, qrText])
 
   useEffect(() => {
-    setVoiceOnly(false)
+    setVoiceOnly(linesOnly)
     setPdf('idle')
-  }, [record])
+  }, [record, linesOnly])
 
   const simulated = Object.values(record.modules).some((m) => m.provenance === 'simulado')
+  // `?short=1`: one text aloud and one silent, cut short. Said on the screen, in the report and in the data file.
+  const short = shortSessionAsked(window.location.search)
 
   // The session's data as a file on this computer (sessionFile.ts). While
   // developing it is saved by itself when the result appears, so a session is
@@ -97,10 +103,10 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
   const offerFile = canSave(window.location.search, import.meta.env.DEV)
   const saveFile = useCallback(() => {
     const name = sessionFileName(given)
-    downloadSessionFile(buildSessionFile(given, lastSessionRecord(), deviceInfo(), new Date(), calibrationFailuresOf(given)), name)
+    downloadSessionFile(buildSessionFile(given, lastSessionRecord(), deviceInfo(), new Date(), short ? 'short' : 'full', calibrationFailuresOf(given)), name)
     setSavedFile(name)
     return name
-  }, [given])
+  }, [given, short])
   useEffect(() => {
     const already = autoSaved.get(given.startedAt)
     setSavedFile(already ?? null)
@@ -112,7 +118,7 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
     setPdf('busy')
     try {
       const { downloadReportPdf } = await import('./pdfReport.ts')
-      const content = reportContent(record, scored, t, c, lang)
+      const content = reportContent(record, scored, t, c, lang, new Date(), { short })
       await downloadReportPdf(content, qrText, `${t.pdfFile}-${record.startedAt.slice(0, 10)}`)
       setPdf('idle')
     } catch (err) {
@@ -140,6 +146,11 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
           {simulated && (
             <p className="rs-meta">
               <SimulatedTag /> {t.simulatedNote}
+            </p>
+          )}
+          {short && (
+            <p className="rs-meta" data-testid="short-session">
+              {t.shortNote}
             </p>
           )}
         </div>
@@ -188,7 +199,7 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
 
         {voiceOnly && (
           <p className="rs-banner">
-            {t.voiceOnlyBanner}{' '}
+            {linesOnly ? fill(t.voiceOnlyLinesBanner, { pct: Math.round(sessionLinePct(record) ?? 0), min: QUALITY.linesMinPct }) : t.voiceOnlyBanner}{' '}
             <button type="button" className="rs-link" onClick={() => setVoiceOnly(false)}>
               {t.backToInconclusive}
             </button>

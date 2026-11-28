@@ -42,11 +42,14 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T12](#t12--screen-width-estimate-vitor-pr-34) | 11-28 | automated | Screen width estimated, not assumed | e2e fail: record carries the estimate |
 | [T13](#t13--new-logo-in-the-app-favicon-and-pdf) | 11-28 | automated | New D mark in app, favicon, PDF | Pass, all 4 directions |
 | [T14](#t14--keep-still-and-glasses-notes-vitor) | 11-28 | automated | Keep-still and glasses notes on the camera check | Pass |
-
-| [T16](#t16--sober-clinical-ui-changes) | 11-28 | automated | Review items 2–13 implemented, flow re-walked | Pass; awaiting team test |
-| [T17](#t17--team-member-session-calibration-failed-twice) | 11-28 | manual, team member | Real session on the sober-UI branch | Calibration failed twice; cause not recorded |
-| [T18](#t18--calibration-failure-screen-and-file) | 11-28 | automated | Forced calibration failure (`?sim=1&calibracao=falha`) | Pass: plain-words screen, file saved |
-| [T19](#t19--shorter-calibration-retries) | 11-28 | automated | Retry redoes only what failed; rounds stop once lost | Pass: 38 s and 36.5 s (simulated timing) |
+| [T15](#t15--the-start-dot-only-at-the-start-of-a-text-lucas) | 11-28 | simulated reader | Start dot on continued screens | Pass: 5 dots in 12 screens, was 12 |
+| [T16](#t16--short-session-for-trying-the-app-out-lucas) | 11-28 | simulated reader | `?short=1`: one text aloud, one silent | Pass: 7 screens for an adult, was 36 |
+| [T17](#t17--first-real-session-with-a-data-file) | 11-28 | manual, real reader | Full adult session, camera and voice | "Could not be measured", wrongly: 0% of lines shown for 72% |
+| [T18](#t18--sober-clinical-ui-changes) | 11-28 | automated | Review items 2–13 implemented, flow re-walked | Pass; awaiting team test |
+| [T19](#t19--team-member-session-calibration-failed-twice) | 11-28 | manual, team member | Real session on the sober-UI branch | Calibration failed twice; cause not recorded |
+| [T20](#t20--calibration-failure-screen-and-file) | 11-28 | automated | Forced calibration failure (`?sim=1&calibracao=falha`) | Pass: plain-words screen, file saved |
+| [T21](#t21--shorter-calibration-retries) | 11-28 | automated | Retry redoes only what failed; rounds stop once lost | Pass: 38 s and 36.5 s (simulated timing) |
+| [T22](#t22--team-member-session-good-calibration-refused-on-the-silent-text) | 11-28 | manual, team member | Real session 17:58, 8–9 anos, camera and voice | "Não foi possível medir" with calibration 2.3°: fixed, now a result without gaze |
 ---
 
 ### T01 · Result screen and PDF report (demo records)
@@ -202,7 +205,51 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 - **Outcome:** both notes show on the camera check, real and `?sim=1`, only when the camera is used. `npm run check` 540 tests; CI check and e2e pass.
 - **Problems:** none found. Still to see with a real reader: whether "fique parado" holds through a whole session, and how often readers take their glasses off.
 
-### T16 · Sober, clinical UI changes
+### T15 · The start dot only at the start of a text (Lucas)
+- **Date / build:** 2026-11-28 · PR #37
+- **Kind:** simulated reader, headless Chromium, production build, `?sim=1`, 3º ano
+- **What we did:** walked the whole flow with Enter and recorded, for each reading screen, whether the dot on the first word was shown
+- **Outcome:** 12 reading screens, the dot on 5 of them: the warm-up and the first screen of each of the four texts. Before, it was on all 12 (and on all 36 for an adult). The flow reached the result with no page errors.
+- **Problems:**
+  - testers reported the sessions as too long, which is what prompted this. The adult set is 36 screens and about 960 words; before #20 it was 5 screens. → a short session for testers, T16
+  - a screen that continues a text now starts with the eyes at the end of the screen before. Its reading allows one second for them to arrive; not yet tried with a real reader.
+  - with no dot between screens, a second press of Enter would end the next screen unread. → Enter is ignored for the first 0.8 s of a screen (same PR).
+
+### T16 · Short session for trying the app out (Lucas)
+- **Date / build:** 2026-11-28 · the pull request that adds this entry, on top of #37
+- **Kind:** simulated reader, headless Chromium, production build, `?sim=1`
+- **What we did:** walked the whole flow with Enter four times: `?short=1` as an adult and as 3º ano, the full session as 3º ano, and `?short=1` as an adult again pressing Enter a second time right after every screen appeared
+- **Outcome:**
+
+  | Session | Reading screens | Dots | Questions |
+  |---|---|---|---|
+  | Short, adult | 7 (was 36) | 3 | 0 |
+  | Short, 3º ano | 6 (was 12) | 3 | 2 |
+  | Full, 3º ano | 12 | 5 | 4 |
+
+  - The short session's result screen says "Sessão curta, para testar o aplicativo… Não vale como resultado."
+  - All 7 second presses of Enter were ignored.
+  - Every run reached the result with no page errors.
+- **Problems:**
+  - a short session is not a result: one text errs by about a school year in reading speed, and an adult's cut texts are about 85 words each where the research asks for 230 (190 words in the whole session, against 959). Its file says `sessionLength: "short"` so it is kept apart.
+  - not yet tried by a person.
+
+### T17 · First real session with a data file
+- **Date / build:** 2026-11-28 · main dc8db85 (before the dot fix, the Enter guard and the screen-width estimate)
+- **Kind:** manual, real reader (adult). Read from the session's data file only; the file stays outside git.
+- **Setup:** 18+, camera + voice, full session (36 reading screens, about 8 minutes), a MacBook in fullscreen, Chrome, screen width not measured (30 cm assumed). Glasses and light not noted: the file's `note` was left empty.
+- **Outcome:** the result said the reading could not be measured, for one reason: "Só 0% das linhas puderam ser atribuídas ao olhar".
+  - **The measuring itself worked.** About 30 samples per second, 100% valid; calibration 2.5°; dot check 100% of lines right.
+  - **Gaze per screen:** 22 of the 25 screens that were really read gave a gaze result. The 3 that did not were each off by one line change.
+  - **Silent text:** 7 of 9 screens measured, 72% of its lines timed, 227 words per minute.
+- **Problems:**
+  - **0% shown for 72%.** A text's gaze is all or nothing over its screens (`mergeReadings`), and the line share was taken from the joined text, so two screens off by one line change gave 0 and the session was refused. → fixed in the pull request that adds this entry: the share is counted over the screens. With it, the same record scores as measured, with no indicators.
+  - **One bad screen still voids a text's gaze measures.** At 22 of 25 screens, a 9-screen text passes whole about one time in three. → open: keep the measured screens, or shorter texts (decision 0006)
+  - **The third text aloud was pressed through:** 55 s on its first screen, then nine screens in under 2 s, recorded as readings at thousands of words per minute. → the Enter guard of #37 stops the fast presses; a floor on reading time is still open
+  - **Voice heard almost nothing:** `no-speech` on 24 of the 26 screens read aloud, so no reading speed aloud. The file cannot say whether the reader went quiet or the detector missed the speech. → open
+  - **The quality table read "27 de 27" line changes** for the silent text: a screen with one too few and a screen with one too many cancel in the sum. → open
+
+### T18 · Sober, clinical UI changes
 - **Date / build:** 2026-11-28 · branch `product/sober-clinical-ui`
 - **Kind:** automated (headless Chrome, `?sim=1`, 1440×900 and 1280×800), then the team tests by hand
 - **What we did:** re-walked the whole flow after the `docs/ux/usability-review.md` items 2–13 (item 1, the screen size, left out on purpose). Answers were given with the 2 key; the result was opened by holding the button; the operator tools were opened on the calibration and intro screens.
@@ -213,7 +260,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
   - **Hand-off:** the result opens only after a one-second hold.
 - **Problems:** none in the run; the team's hand test is still to come.
 
-### T17 · Team member session: calibration failed twice
+### T19 · Team member session: calibration failed twice
 - **Date / build:** 2026-11-28, about 14:34 · branch `product/sober-clinical-ui` under `npm run dev`
 - **Kind:** manual, team member (adult)
 - **Setup:** camera + voice, MacBook (Apple M5), Chrome
@@ -234,7 +281,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 
   → open
 
-### T18 · Calibration failure screen and file
+### T20 · Calibration failure screen and file
 - **Date / build:** 2026-11-28 · branch `product/sober-clinical-ui`
 - **Kind:** automated (headless Chrome, `?sim=1&calibracao=falha&save=1`: the simulated gaze ignores the dots)
 - **Outcome:**
@@ -243,9 +290,9 @@ Every test of the app goes here: automated runs, simulated readers, and people t
   - **Failure screen:** "Não é culpa sua…", one tip for the reason, and "Para quem aplica: erro de 11,0°…". The details are open.
   - **File:** `dyssolution-sessao-…-calibracao.json` was saved with both rounds' measures and no samples.
   - **Checks:** no page errors.
-- **Problems:** none. A real failure under `npm run dev` now leaves this file in Downloads, which answers T17's question next time.
+- **Problems:** none. A real failure under `npm run dev` now leaves this file in Downloads, which answers T19's question next time.
 
-### T19 · Shorter calibration retries
+### T21 · Shorter calibration retries
 - **Date / build:** 2026-11-28 · branch `product/sober-clinical-ui`
 - **Kind:** automated (headless Chrome, simulated gaze, so the dots run at simulated speed)
 - **Change:**
@@ -258,21 +305,40 @@ Every test of the app goes here: automated runs, simulated readers, and people t
   - **Checks:** no page errors.
 - **Screen size (asked the same day):** not the cause on a 13" Mac. The estimate since #34 is 29.2 cm against the 30 cm assumed before, which makes the error in degrees about 3% smaller, so passing is slightly easier. Kept.
 
+### T22 · Team member session: good calibration, refused on the silent text
+- **Date / build:** 2026-11-28 17:58 · branch `product/sober-clinical-ui` (before the merge with main)
+- **Kind:** manual, team member, MacBook (Apple M5), 8–9 anos, camera and voice
+- **Outcome:**
+  - **Camera:** good. Calibration 2.3° on the first round, moving dot 85%, 28–30 samples/s.
+  - **Reading aloud:** gaze measured on 6 of 9 screens; the other 3 missed a line change (two) or had too few fixations (one).
+  - **Silent text:** both screens failed the line check (2 of 4 and 1 of 4 line changes). They took 4.8 s and 4.5 s (about 290 words/min against about 180 aloud), and the question was answered wrong, so the text was probably skimmed.
+  - **Result:** "Não foi possível medir: só 0% das linhas" on screen and in the PDF.
+- **Problems:**
+  - **The line gate looked only at the silent text.** → fixed: it pools every line read with the camera, aloud and silent (`sessionLinePct`). Here that is 20 of 46 lines, 43%, still under 50%.
+  - **A good camera session was refused for the line share alone.** → fixed: when the camera and the calibration passed and only the line share fell short, the result leaves the gaze measures out by itself, as "Continuar só com voz" did, and says why in a banner and in the PDF. Gaze still never decides that result. This session now reads "Não encontramos indicadores" on reading speed aloud.
+  - **Branch was behind main:** #37, #41 and #43 (the per-screen line share) were missing. → merged.
+  - **"Não medido: Sem calibração do olhar"** was shown when the gaze was left out though the calibration passed. → fixed: "Medidas do olhar deixadas de fora".
+  - **The line check is all or nothing per screen** (the exact number of line changes). → open, both pairs (decision 0005).
+
 ---
 
 ## Open problems
 
 | From | Problem | Next step |
 |---|---|---|
-| T17 | Why the team member's calibration failed is unknown | Next failure leaves `…-calibracao.json` (T18): read it |
+| T19 | Why the team member's calibration failed is unknown | Next failure leaves `…-calibracao.json` (T20): read it |
 | T05 | A reader at 70–80% of the reference speed shows no indicator | Research pair: review the 0.7 cutoff against Brazilian norms |
 | T06 | The simulated dyslexic profile gives too-long fixations (813 ms) | Tune the profile: more, shorter fixations |
 | T05, T06 | Eye–voice span can't be judged with a looped fake microphone | Test with a team member reading aloud |
 | T04 | After a failed calibration, camera-only still offers "só com voz" | Offer redo, or end without gaze |
 | T04 | Camera-only measures one silent text, not three | Read the oral texts silently in that mode |
 | T02 | Questions and the hand-off screen need a click | Number the answers (keys 1–3)? |
-| — | No test with a real reader yet | Team members first; children only after CEP approval |
-| T10, T12 | Session file not yet tried on a real session; screen size assumed (estimate pending in #34) | First team-member session: check the file, write the monitor size in `note` |
+| T17 | One real session so far, an adult on a MacBook | More readers and computers: `?short=1` (T16) and send the data file; children only after CEP approval |
+| T17 | One screen off by a line change voids the gaze measures of its whole text | Keep the measured screens when joining, or shorter texts: a decision for both pairs |
+| T17 | Voice was `no-speech` on 24 of 26 screens read aloud | A team member reads aloud with the detector's level on screen; check the 400 words per voiced minute limit |
+| T17 | A screen pressed through is recorded as a reading | A floor on reading time, app-side |
+| T17 | "Trocas de linha detectadas" sums over screens, so +1 and −1 cancel | Show screens whose count matched |
+| T10 | The data file's `note` was left empty in the first real session | Ask for the monitor size and glasses before the session starts |
 
 ## Fixed
 

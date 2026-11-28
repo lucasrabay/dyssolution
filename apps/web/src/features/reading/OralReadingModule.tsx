@@ -10,6 +10,10 @@
 // Result per text: reading time, WCPM, eye-voice span, time per line (see
 // ./result.ts); errors stay null (no word recognition is bundled; see
 // ./timeline.ts). The result feature takes the median of the three.
+//
+// With `?short=1` (../texts/short.ts) there is one measured text, cut to its
+// first screens and with no question if it was cut: a session for trying the
+// app out, not for a result.
 
 import type { ReadingText } from '@dyssolution/gaze'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -21,18 +25,18 @@ import type { OralReadingResult, Provenance, ReadingTextResult } from '../assess
 import { usesCamera } from '../assessment/sensors.ts'
 import type { ModuleProps } from '../modules/types.ts'
 import { CalibrationFlow } from '../session/index.ts'
-import { pickTexts, textTitle } from '../texts/index.ts'
+import { pickTexts, sessionTexts, shortSessionAsked, textTitle } from '../texts/index.ts'
 import { LiveReading, type LiveFinish, type LiveVoice } from './LiveReading.tsx'
 import { InstantReplay, PrerecordedOverlay } from './Playback.tsx'
 import type { PlayItem } from './player.ts'
-import { mergeScreenResults, textResult } from './result.ts'
+import { lineShare, mergeScreenResults, textResult } from './result.ts'
 import { ComprehensionCheck, PresentationControl, Transition, useLazyBroadcaster, useObserverOpener, useReadingShortcuts } from './shared.tsx'
 import { useReadingStrings } from './strings.ts'
 import { PRIOR_SYLLABLES_PER_SECOND, buildWordMap, measuredRate, type ReadingTrace } from './timeline.ts'
 import { rememberTrace } from './traceStore.ts'
 import './reading.css'
 
-/** One screen to read: `text` 0 is the warm-up, 1 to 3 the measured texts. */
+/** One screen to read: `text` 0 is the warm-up, 1 onwards the measured texts. */
 interface ScreenItem {
   screen: ReadingText
   text: number
@@ -50,13 +54,12 @@ type Phase =
   | { k: 'recalibrate'; item: number }
   | { k: 'unmeasurable'; item: number; reason: string }
 
-/** The warm-up and the three measured texts. */
-const TEXTS = 4
-
 export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralReadingResult>) {
   const s = useReadingStrings()
   const { lang } = useLang()
-  const set = useMemo(() => pickTexts(setup), [setup])
+  const set = useMemo(() => sessionTexts(pickTexts(setup), shortSessionAsked(window.location.search)), [setup])
+  /** The warm-up and the measured texts: three, or one in the short session. */
+  const TEXTS = set.oral.length + 1
   const items = useMemo<ScreenItem[]>(
     () => [
       { screen: set.warmup, text: 0, index: 0, count: 1 },
@@ -96,7 +99,7 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
   useEffect(() => {
     if (phase.k === 'intro') void playCue('reading.oral.intro', lang)
     if (phase.k === 'between' && phase.text < TEXTS - 1) void playCue('reading.oral.next', lang)
-  }, [phase, lang])
+  }, [phase, lang, TEXTS])
 
   useReadingShortcuts({ onObserver: observer.open, onPrerecorded: () => setPrerecorded(true) })
 
@@ -116,7 +119,15 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
 
   const finishModule = () => {
     const provenance: Provenance = gazeReal.current ? 'real' : 'simulado'
-    onDone({ provenance, startedAt: startedAt.current, durationMs: Math.round(performance.now() - t0.current), texts: results.current })
+    // The measured texts' screens, read or not (a screen never reached counts as no session).
+    const screens = items.flatMap((it, i) => (it.text > 0 && screenResults.current[i] ? [screenResults.current[i]] : []))
+    onDone({
+      provenance,
+      startedAt: startedAt.current,
+      durationMs: Math.round(performance.now() - t0.current),
+      texts: results.current,
+      lineShare: lineShare(screens),
+    })
   }
 
   const onFinish = (item: number) => (f: LiveFinish) => {
@@ -142,7 +153,8 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
     const first = firstItemOf(it.text)
     const measured = set.oral[it.text - 1]
     results.current[it.text - 1] = mergeScreenResults(measured.id, screenResults.current.slice(first, first + it.count))
-    setPhase({ k: 'question', text: it.text })
+    // A text cut short has no question: its answer may be in a screen left out.
+    setPhase(measured.question ? { k: 'question', text: it.text } : { k: 'between', text: it.text })
   }
 
   const answer = (text: number) => (correct: boolean) => {
@@ -221,21 +233,24 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
           voice={voiceRef.current}
           broadcaster={broadcaster}
           meta={meta(phase.item)}
+          continuation={items[phase.item].index > 0}
           onFinish={onFinish(phase.item)}
           onUnmeasurable={(reason) => setPhase({ k: 'unmeasurable', item: phase.item, reason })}
         />
       )
       break
-    case 'question':
-      body = <ComprehensionCheck key={phase.text} question={set.oral[phase.text - 1].question} onAnswer={answer(phase.text)} />
+    case 'question': {
+      const question = set.oral[phase.text - 1].question
+      body = question && <ComprehensionCheck key={phase.text} question={question} onAnswer={answer(phase.text)} />
       break
+    }
     case 'between': {
       const text = phase.text
       const last = text >= TEXTS - 1
       const replayItems = replayOf(text)
       body = (
         <Transition
-          message={text === 0 ? s.warmupDone : last ? s.lastDone : s.betweenDone}
+          message={text === 0 ? (set.short ? s.warmupDoneShort : s.warmupDone) : last ? s.lastDone : s.betweenDone}
           actions={<Button onClick={() => next(text)}>{s.continue}</Button>}
           tools={
             replayItems.length === 0 && !(camera && !last) ? undefined : (

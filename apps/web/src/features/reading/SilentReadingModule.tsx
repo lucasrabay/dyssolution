@@ -1,8 +1,8 @@
 // Leitura silenciosa: one text read with the eyes only, in the gaze session.
 // The text can span several screens of 3 to 5 lines (../texts/texts.ts),
 // read one after the other and scored as one text (./result.ts), followed by
-// its question. Line-level measures only; assignableLinePct from the
-// unassigned fixations (./result.ts).
+// its question. Line-level measures only; assignableLinePct is the share of
+// lines the gaze put a time on, counted over the screens (./result.ts).
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fill, useLang } from '../../i18n/index.tsx'
@@ -11,11 +11,11 @@ import { Button, Screen, OperatorTools } from '../../ui/components.tsx'
 import type { ReadingTextResult, SilentReadingResult } from '../assessment/types.ts'
 import { usesCamera } from '../assessment/sensors.ts'
 import type { ModuleProps } from '../modules/types.ts'
-import { pickTexts, textTitle } from '../texts/index.ts'
+import { pickTexts, sessionTexts, shortSessionAsked, textTitle } from '../texts/index.ts'
 import { LiveReading, type LiveFinish } from './LiveReading.tsx'
 import { InstantReplay, PrerecordedOverlay } from './Playback.tsx'
 import type { PlayItem } from './player.ts'
-import { assignableLinePct, mergeScreenResults, textResult } from './result.ts'
+import { assignableLinePct, lineShare, mergeScreenResults, textResult } from './result.ts'
 import { ComprehensionCheck, PresentationControl, Transition, useLazyBroadcaster, useObserverOpener, useReadingShortcuts } from './shared.tsx'
 import { useReadingStrings } from './strings.ts'
 import { rememberTrace } from './traceStore.ts'
@@ -31,7 +31,8 @@ type Phase =
 export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<SilentReadingResult>) {
   const s = useReadingStrings()
   const { lang } = useLang()
-  const text = useMemo(() => pickTexts(setup).silent, [setup])
+  // With `?short=1` the text is cut to its first screens and has no question (../texts/short.ts).
+  const text = useMemo(() => sessionTexts(pickTexts(setup), shortSessionAsked(window.location.search)).silent, [setup])
   const [phase, setPhase] = useState<Phase>({ k: 'intro' })
   const [startedAt, setStartedAt] = useState(() => ({ iso: new Date().toISOString(), t: performance.now() }))
   const [replay, setReplay] = useState<PlayItem[] | null>(null)
@@ -73,15 +74,18 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
       setPhase({ k: 'reading', screen: screen + 1 })
       return
     }
-    const r = mergeScreenResults(text.id, parts.current.slice(0, count))
+    const screens = parts.current.slice(0, count)
+    const r = mergeScreenResults(text.id, screens)
     const result: SilentReadingResult = {
       provenance: allReal.current ? 'real' : 'simulado',
       startedAt: startedAt.iso,
       durationMs: Math.round(performance.now() - startedAt.t),
       text: r,
-      assignableLinePct: assignableLinePct(r.session, r.lineCount),
+      // Counted over the screens: one screen off by a line change voids the joined text's gaze, not the other screens' lines.
+      assignableLinePct: assignableLinePct(screens),
+      lineShare: lineShare(screens),
     }
-    setPhase({ k: 'question', result })
+    setPhase({ k: text.question ? 'question' : 'done', result })
   }
 
   let body
@@ -127,6 +131,7 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
           voice={null}
           broadcaster={broadcaster}
           meta={meta(phase.screen)}
+          continuation={phase.screen > 0}
           onFinish={onFinish(phase.screen)}
           onUnmeasurable={(reason) => setPhase({ k: 'unmeasurable', screen: phase.screen, reason })}
         />
@@ -134,7 +139,7 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
       break
     case 'question': {
       const result = phase.result
-      body = (
+      body = text.question && (
         <ComprehensionCheck
           question={text.question}
           onAnswer={(correct) => setPhase({ k: 'done', result: { ...result, text: { ...result.text, comprehensionCorrect: correct } } })}

@@ -318,7 +318,7 @@ function RealCalibration({ probe, onDone, onFallback, onFailed }: CalibrationFlo
           <p className="sess-cal-verdict is-ok" role="status">{s.calPassed}</p>
         ) : (
           <>
-            {/* Not the reader's fault, one thing to change, and the reason for the adult, unfolded (test log T17). */}
+            {/* Not the reader's fault, one thing to change, and the reason for the adult, unfolded (test log T19). */}
             <p className="sess-cal-lead" role="status">{s.calNotYourFault}</p>
             {tip && <p className="sess-cal-tip">{tip}</p>}
             {failText && <p className="sess-cal-verdict is-bad">{fill(s.calForAdult, { reason: failText })}</p>}

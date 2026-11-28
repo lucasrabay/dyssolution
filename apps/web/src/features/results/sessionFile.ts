@@ -46,6 +46,13 @@ export interface SessionFile {
   }
   /** Free text the operator may add by hand after saving: the monitor's size, glasses, anything unusual. */
   note: string
+  /**
+   * 'short' for a session opened with `?short=1`: one text aloud and one
+   * silent, each cut to its first screens (texts/short.ts). Such a session
+   * shows whether the measuring works on a computer; its reading speeds are
+   * not comparable with a full session's.
+   */
+  sessionLength: 'full' | 'short'
   /** What the session used where nothing was measured. A record's `screen` has null there. */
   assumedScreen: { widthCm: number; distanceCm: number }
   /** The session contract's record: the dot check, the screen, every reading. Null when no session ran. */
@@ -53,7 +60,7 @@ export interface SessionFile {
   /** What the result screen was built from: the setup and each step's result. */
   assessment: AssessmentRecord
   device: DeviceInfo
-  /** Calibration rounds that failed in this assessment, as measured (test log T17). Empty when none did. */
+  /** Calibration rounds that failed in this assessment, as measured (test log T19). Empty when none did. */
   calibrationFailures: CalibrationFailure[]
 }
 
@@ -71,6 +78,7 @@ export function buildSessionFile(
   session: SessionRecord | null,
   device: DeviceInfo,
   now: Date,
+  sessionLength: SessionFile['sessionLength'] = 'full',
   calibrationFailures: CalibrationFailure[] = [],
 ): SessionFile {
   return {
@@ -78,6 +86,7 @@ export function buildSessionFile(
     savedAt: now.toISOString(),
     app: { commit: typeof __APP_COMMIT__ === 'string' ? __APP_COMMIT__ : 'unknown', contractVersion: CONTRACT_VERSION },
     note: '',
+    sessionLength,
     assumedScreen: { ...ASSUMED_SCREEN },
     // A session record left over from an earlier assessment is not this one's.
     session: session && session.startedAt >= assessment.startedAt ? session : null,
@@ -161,12 +170,12 @@ export function downloadSessionFile(file: SessionFile, name: string): void {
 /**
  * Both calibration rounds failed: keep what they measured, and, where a
  * finished session would save itself, save the file now. The session may stop
- * here, and then nothing else would be kept (test log T17). Named
+ * here, and then nothing else would be kept (test log T19). Named
  * `…-calibracao.json` so it is not taken for a finished session.
  */
 export function saveCalibrationFailure(assessment: AssessmentRecord, rounds: CalibrationFailure[]): void {
   failedRounds.set(assessment.startedAt, rounds)
   if (!shouldAutoSave(window.location.search, import.meta.env.DEV, assessment)) return
-  const file = buildSessionFile(assessment, sessionRecord(), deviceInfo(), new Date(), rounds)
+  const file = buildSessionFile(assessment, sessionRecord(), deviceInfo(), new Date(), 'full', rounds)
   downloadSessionFile(file, sessionFileName(assessment).replace(/\.json$/, '-calibracao.json'))
 }

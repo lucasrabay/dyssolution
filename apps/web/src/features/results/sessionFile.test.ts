@@ -51,7 +51,12 @@ describe('buildSessionFile', () => {
     expect(file.assessment).toBe(REAL)
     expect(file.device).toEqual(DEVICE)
     expect(file.assumedScreen).toEqual({ widthCm: 30, distanceCm: 60 })
+    expect(file.sessionLength).toBe('full')
     expect(JSON.parse(JSON.stringify(file))).toEqual(file)
+  })
+
+  it('says when the session was the short one', () => {
+    expect(buildSessionFile(REAL, null, DEVICE, now, 'short').sessionLength).toBe('short')
   })
 
   it('leaves out a session record left over from an earlier assessment', () => {
@@ -97,7 +102,7 @@ describe('shouldAutoSave', () => {
   })
   it('carries the failed calibration rounds, measures only', () => {
     const round = { attempt: 1, reason: 'accuracy' as const, estimator: 'mediapipe', compared: 1, accuracyDeg: 5.2, precisionDeg: 0.4, accuracyXDeg: 3.1, accuracyYDeg: 4.0, correctLinePct: null, effectiveHz: 29, pointsUsed: 5, screenWidthCm: 30, distanceCm: 60 }
-    const file = buildSessionFile(DEMO_RECORD, null, DEVICE, new Date('2026-11-28T15:00:00Z'), [round, { ...round, attempt: 2 }])
+    const file = buildSessionFile(DEMO_RECORD, null, DEVICE, new Date('2026-11-28T15:00:00Z'), 'full', [round, { ...round, attempt: 2 }])
     expect(file.calibrationFailures.map((r) => r.attempt)).toEqual([1, 2])
     expect(JSON.stringify(file.calibrationFailures)).not.toMatch(/samples|image|video|audio/)
     expect(buildSessionFile(DEMO_RECORD, null, DEVICE, new Date()).calibrationFailures).toEqual([])
