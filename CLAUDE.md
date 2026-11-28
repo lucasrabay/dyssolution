@@ -1,0 +1,31 @@
+# Dyssolution
+
+A web app that follows a reader's eyes with the laptop webcam and reports reading measures. Student hackathon project, four people in two pairs. Start with `README.md` (layout, how to run) and `CONTRIBUTING.md` (who owns what, the working rules).
+
+## Commands
+
+- `npm run dev`: server on 8787 and web app on 5273, together.
+- `npm run check`: type check, unit tests, build and a server start. Run it before calling work finished; fix failures, do not skip or weaken tests.
+
+## Rules that are easy to break
+
+- **Not a diagnostic tool.** No dyslexia score, no "risk", no "screening" wording anywhere, in any language. `docs/claims.md` is the reference.
+- **Privacy.** Video never leaves the browser and is never stored. No real person's recording or image goes into git. No third-party requests at run time. `docs/privacy.md` is the reference.
+- **Language.** Code, comments and docs in English; text on screen in Brazilian Portuguese.
+- **The seam.** Apps import the gaze code only from `@dyssolution/gaze` and `@dyssolution/gaze/testing`. The main entry must stay free of browser APIs because the server imports it; camera code goes behind a separate `./browser` entry.
+- **Three files need a reviewer from each pair:** `packages/gaze/src/contract.ts`, `docs/privacy.md`, `docs/claims.md`. Do not change them in passing.
+- **Decisions get written down** in `docs/decisions/` (licence, estimators, data leaving the browser, claims, breaking contract changes).
+
+## Conventions
+
+- TypeScript strict, `erasableSyntaxOnly`, imports carry the file extension (`./thing.ts`). The server runs from source on Node with no build step, so no enums, namespaces or parameter properties.
+- Dependencies are pinned to exact versions. Prefer a release at least a week old.
+- `@mediapipe/tasks-vision` stays at 0.10.35: later versions send telemetry.
+- Tests sit beside the code as `thing.test.ts`.
+- Work on a branch (`core/…`, `product/…`, `research/…`, `docs/…`) and open a pull request; `main` always runs.
+
+## Where the code comes from
+
+The measurement prototype is `dysdetect` (`../dysdetect` on the machine this was set up on, github.com/lucasrabay/dysdetect). The analysis library here was copied from it; the camera, frame clock, estimators and session screens are still there and are ported by the core pair. `docs/decisions/0003-what-came-from-dysdetect.md` lists what moved, and `research/findings/prototype-sessions.md` says what the real sessions showed.
+
+The open work is in the GitHub issues, labelled `core`, `product`, `research` and `contract`.
