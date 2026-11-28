@@ -18,7 +18,6 @@ import type {
   PhonologyResult,
   PhonologyTrial,
   QuestionnaireResult,
-  RanResult,
   ReadingTextResult,
   SilentReadingResult,
 } from '../assessment/types.ts'
@@ -106,22 +105,6 @@ function phonology(v: Variant, base: ModuleBase, r: () => number): PhonologyResu
     })
   }
   return { ...base, trials }
-}
-
-function ran(v: Variant, base: ModuleBase, r: () => number): RanResult {
-  const itemCount = 40
-  const perItem = v === 'low' ? 610 : 850
-  const pauseAt = v === 'low' ? [22] : [7, 15, 23, 31, 36]
-  const segments: { startMs: number; endMs: number }[] = []
-  let t = 700
-  for (let i = 0; i < itemCount; i++) {
-    const say = Math.round(perItem * 0.55 * (0.85 + 0.3 * r()))
-    segments.push({ startMs: t, endMs: t + say })
-    const gap = pauseAt.includes(i) ? 560 + Math.round(300 * r()) : Math.round(perItem - say + (r() - 0.5) * 80)
-    t += say + Math.max(40, gap)
-  }
-  const totalMs = segments[segments.length - 1].endMs - segments[0].startMs
-  return { ...base, kind: 'letras', itemCount, totalMs, longPauses: pauseAt.length, segments }
 }
 
 function session(textId: string, startedAt: string, readingMs: number, lineTimes: (number | null)[], v: Variant, r: () => number): SessionRecord {
@@ -270,7 +253,6 @@ function build(v: Variant): AssessmentRecord {
     passed: !bad,
   }
   const phon = phonology(v, at(88_000), r)
-  const ranResult = ran(v, at(52_000), r)
   const lex = lexical(v, at(118_000), r)
   const oral = oralReading(v, at(215_000), r)
   const silent = silentReading(v, at(64_000), r)
@@ -282,7 +264,6 @@ function build(v: Variant): AssessmentRecord {
       environment,
       calibration,
       phonology: phon,
-      ran: ranResult,
       lexical: lex,
       oralReading: oral,
       silentReading: silent,

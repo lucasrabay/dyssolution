@@ -136,7 +136,6 @@ const SENSOR_ICON: Record<Sensor, IconName> = { camera: 'camera', mic: 'mic', to
 const PLAN: { key: 'stepCalibration' | 'stepPhonology' | 'stepRan' | 'stepLexical' | 'stepOral' | 'stepSilent'; min: number; sensors: Sensor[]; needs: 'camera' | 'mic' | null }[] = [
   { key: 'stepCalibration', min: 1.5, sensors: ['camera'], needs: 'camera' },
   { key: 'stepPhonology', min: 1.5, sensors: ['touch'], needs: null },
-  { key: 'stepRan', min: 1, sensors: ['mic'], needs: 'mic' },
   { key: 'stepLexical', min: 1.5, sensors: ['touch'], needs: null },
   { key: 'stepOral', min: 2.5, sensors: ['mic', 'camera'], needs: 'mic' },
   { key: 'stepSilent', min: 1, sensors: ['camera'], needs: 'camera' },

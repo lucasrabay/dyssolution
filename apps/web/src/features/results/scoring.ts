@@ -139,8 +139,9 @@ export const MIN_CORE_MODULES = 2
 export const ELEVATED_CORE_FLAGS = 2
 export const MAX_FLAGS = 5
 
-const CORE_MODULES: ModuleId[] = ['phonology', 'ran', 'lexical', 'oralReading']
-export const MEASURING_MODULES: ModuleId[] = ['calibration', 'phonology', 'ran', 'lexical', 'oralReading', 'silentReading', 'questionnaire']
+// RAN is out of the flow (team decision 2026-11-28), so it is neither core nor listed as not measured.
+const CORE_MODULES: ModuleId[] = ['phonology', 'lexical', 'oralReading']
+export const MEASURING_MODULES: ModuleId[] = ['calibration', 'phonology', 'lexical', 'oralReading', 'silentReading', 'questionnaire']
 const GAZE_MODULES: ModuleId[] = ['calibration', 'silentReading']
 
 const WEIGHT_CORE = 1

@@ -15,7 +15,6 @@ flowchart TD
   calib["2 · Gaze calibration<br/>9 points, then 5-point validation<br/>operator sees accuracy and precision in degrees"]:::part
   retry{"error too high?"}
   phon["3 · Consciência fonológica<br/>touch + audio"]:::part
-  ran["4 · RAN by voice<br/>colours / objects / letters / digits"]:::part
   lex["5 · Decisão lexical<br/>'Essa palavra existe?' · touch"]:::part
   oral["6 · Leitura oral<br/>warm-up + 3 texts · mic (+ gaze)<br/>recalibrate between texts"]:::part
   silent["7 · Leitura silenciosa<br/>webcam · line level"]:::part
@@ -32,9 +31,7 @@ flowchart TD
   retry -- "yes, first time: auto-retry once" --> calib
   retry -- "yes, again → 'Continuar só com voz'" --> voiceonly["mode becomes Só voz<br/>calibration and silent reading<br/>marked 'não medido'"]:::fall
   voiceonly --> phon
-  phon --> ran
-  phon -. "Só toque: no mic" .-> lex
-  ran --> lex
+  phon --> lex
   lex --> oral
   lex -. "Só toque" .-> quest
   oral -- "Câmera + voz" --> silent
@@ -64,7 +61,7 @@ Components for these: `ModuleIntro`, `Transition` and `ProgressSteps` (dots vari
 | Trigger | What happens | What the result says |
 |---|---|---|
 | Operator picks **Só voz** | Calibration and silent reading do not run | "Sem câmera: leitura silenciosa não avaliada" |
-| Operator picks **Só toque** | Calibration, RAN, oral and silent reading do not run | Each skipped module listed as not measured |
+| Operator picks **Só toque** | Calibration, oral and silent reading do not run | Each skipped module listed as not measured |
 | Camera permission denied, or no face found | `EnvironmentCheck` calls `onFallback('voz')`; the flow downgrades | as Só voz, reason "permission" |
 | Mic permission denied as well | `onFallback('toque')` | as Só toque, reason "permission" |
 | Calibration error too high twice | `CalibrationFlow` offers "Continuar só com voz"; the flow downgrades to Só voz | calibration skipped, reason "quality" |
@@ -77,8 +74,10 @@ Components for these: `ModuleIntro`, `Transition` and `ProgressSteps` (dots vari
 |---|---|---|
 | setup, consent | operator | `features/setup` |
 | environment, calibration | participant | `features/session` |
-| phonology, ran, lexical | participant | `features/modules` |
+| phonology, lexical | participant | `features/modules` |
 | oralReading, silentReading | participant | `features/reading` |
 | questionnaire | operator | `features/modules` |
 | participantEnd | participant | `features/results` |
 | result | operator | `features/results` |
+
+RAN (rapid naming by voice) is built in `features/modules/ran` but left out of the flow by team decision (2026-11-28). To bring it back, add `ran` to `STEP_ORDER` in `apps/web/src/app/flow.tsx` and to the core modules in `features/results/scoring.ts`.
