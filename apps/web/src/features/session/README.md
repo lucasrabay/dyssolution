@@ -32,7 +32,7 @@ What comes out is the session contract (`packages/gaze/src/contract.ts`, [decisi
 1. The text is laid out invisibly and measured once its font has loaded.
 2. A dot marks the first word for 1.2 s. Counting line changes assumes the eyes start on line 1. A screen that continues a text (`startMarker={false}`) has no dot and follows the screen before it at once; its reading allows a full second for the eyes to arrive from the end of that screen.
 3. The text appears. The clock and the recording start here; camera frames from before it are dropped.
-4. The reader presses Enter while still on the last word. If the eyes leave the text first, that one movement is not counted as a line change (`endGraceMs` in the gaze package).
+4. The reader presses Enter while still on the last word. Enter does nothing in the first 0.8 s, so a second press of the Enter that ended the screen before cannot end this one unread. If the eyes leave the text first, that one movement is not counted as a line change (`endGraceMs` in the gaze package).
 5. The recording is analysed against the measured layout and the limits decide: measures, or reasons.
 
 A reading is never cut short. If the face is lost or the camera slows down, the clock and the voice go on and the gaze of that reading says why it gave no result.
