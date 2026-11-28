@@ -40,6 +40,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T10](#t10--session-data-file-lucas) | 11-28 | automated | Session data file saved at the result | Pass; no real session end to end yet |
 | [T11](#t11--simulated-reader-after-the-merge-with-main) | 11-28 | simulated reader | Typical vs dyslexic reader on the new reading screen | Pass: 5.3 s vs 19.4 s on screen 1 |
 | [T12](#t12--screen-width-estimate-vitor-pr-34) | 11-28 | automated | Screen width estimated, not assumed | e2e fail: record carries the estimate |
+| [T13](#t13--the-start-dot-only-at-the-start-of-a-text-lucas) | 11-28 | simulated reader | Start dot on continued screens | Pass: 5 dots in 12 screens, was 12 |
 
 ---
 
@@ -175,6 +176,15 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 - **Kind:** automated (CI: unit tests and e2e)
 - **Outcome:** unit tests pass (543; the estimate is within 8% on 10 laptop screens and 12% on monitors, against 43–50% off for the fixed 30 cm). **e2e fails:** `e2e/session.spec.ts:47` expects `screen.widthCm` null and gets the estimate.
 - **Problems:** the record's `screen.widthCm` means "measured, or null where a default was used" (`contract.ts`). An estimate there hides that it was guessed. → changes requested on #34: use the estimate for the degrees, keep the record null (or a contract change with both pairs).
+
+### T13 · The start dot only at the start of a text (Lucas)
+- **Date / build:** 2026-11-28 · the pull request that adds this entry
+- **Kind:** simulated reader, headless Chromium, production build, `?sim=1`, 3º ano
+- **What we did:** walked the whole flow with Enter and recorded, for each reading screen, whether the dot on the first word was shown
+- **Outcome:** 12 reading screens, the dot on 5 of them: the warm-up and the first screen of each of the four texts. Before, it was on all 12 (and on all 36 for an adult). The flow reached the result with no page errors.
+- **Problems:**
+  - testers reported the sessions as too long, which is what prompted this. The adult set is 36 screens and about 960 words; before #20 it was 5 screens. → open
+  - a screen that continues a text now starts with the eyes at the end of the screen before. Its reading allows one second for them to arrive; not yet tried with a real reader.
 
 ---
 

@@ -217,6 +217,7 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
           voice={voiceRef.current}
           broadcaster={broadcaster}
           meta={meta(phase.item)}
+          continuation={items[phase.item].index > 0}
           onFinish={onFinish(phase.item)}
           onUnmeasurable={(reason) => setPhase({ k: 'unmeasurable', item: phase.item, reason })}
         />

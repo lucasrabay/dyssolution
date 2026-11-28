@@ -34,6 +34,13 @@ import './session.css'
 const START_MARKER_MS = 1200
 /** The simulated eye lands 110 ms after the dot appears, so it can be shorter. */
 const SIM_START_MARKER_MS = 300
+/**
+ * Without the dot (a screen that continues a text), the eyes come from the end
+ * of the screen before: a large movement to the left that is not a line
+ * change. It can start later than the usual start grace allows for, so those
+ * readings get a longer one. No line is finished within a second.
+ */
+const CONTINUED_START_GRACE_MS = 1000
 type Phase = 'preparing' | 'marker' | 'reading'
 
 /** What one reading keeps in memory until it ends. */
@@ -47,19 +54,19 @@ interface Run {
   recorded: boolean
 }
 
-function onlineCounter(layout: TextLayout): OnlineSweepCounter {
+function onlineCounter(layout: TextLayout, startGraceMs?: number): OnlineSweepCounter {
   const s = DEFAULT_PIPELINE.sweep
   return new OnlineSweepCounter({
     minDropPx: s.minDropFraction * (typicalLineWidthPx(layout.lines) ?? 0),
     windowMs: s.windowMs,
     minIntervalMs: s.minIntervalMs,
-    startGraceMs: s.startGraceMs,
+    startGraceMs: startGraceMs ?? s.startGraceMs,
     lineCount: layout.lines.length,
     oneEuro: DEFAULT_PIPELINE.oneEuro,
   })
 }
 
-export function TextReading({ text, mode, voice = null, fontPx = READING_FONT_PX, onLayout, onLiveGaze, onDone }: TextReadingProps) {
+export function TextReading({ text, mode, voice = null, fontPx = READING_FONT_PX, startMarker = true, onLayout, onLiveGaze, onDone }: TextReadingProps) {
   const blockRef = useRef<HTMLDivElement>(null)
   const runRef = useRef<Run | null>(null)
   const endedRef = useRef(false)
@@ -67,8 +74,8 @@ export function TextReading({ text, mode, voice = null, fontPx = READING_FONT_PX
   const [marker, setMarker] = useState<Point | null>(null)
   const [readerDone, setReaderDone] = useState(false)
   // Props in a ref, so a parent re-rendering does not restart the reading.
-  const props = useRef({ text, mode, voice, onLayout, onLiveGaze, onDone })
-  props.current = { text, mode, voice, onLayout, onLiveGaze, onDone }
+  const props = useRef({ text, mode, voice, startMarker, onLayout, onLiveGaze, onDone })
+  props.current = { text, mode, voice, startMarker, onLayout, onLiveGaze, onDone }
 
   // One mount, or one text, is one reading: fonts, layout, the dot, then the text.
   useEffect(() => {
@@ -99,7 +106,7 @@ export function TextReading({ text, mode, voice = null, fontPx = READING_FONT_PX
       }
       addEventListener('resize', onMove)
       addEventListener('scroll', onMove, true)
-      const counter = onlineCounter(layout)
+      const counter = onlineCounter(layout, props.current.startMarker ? undefined : CONTINUED_START_GRACE_MS)
 
       // `?sim=1`: the simulated estimator follows a planned reader over the real text.
       let simFrame = 0
@@ -139,8 +146,11 @@ export function TextReading({ text, mode, voice = null, fontPx = READING_FONT_PX
       const first = layout.words[0]
       const origin = block.getBoundingClientRect()
       const at = first ? { x: origin.left + (first.left + first.right) / 2, y: origin.top + (first.top + first.bottom) / 2 } : null
-      setMarker(at)
-      setPhase('marker')
+      // The dot is for the start of a text. A screen that continues one follows
+      // the screen before it with no stop (docs/decisions/0006).
+      const dot = props.current.startMarker ? at : null
+      setMarker(dot)
+      if (dot) setPhase('marker')
       if (simForced()) setTruthTarget(at)
       markerTimer = window.setTimeout(
         () => {
@@ -149,7 +159,7 @@ export function TextReading({ text, mode, voice = null, fontPx = READING_FONT_PX
           setMarker(null)
           setPhase('reading')
         },
-        at ? (simForced() ? SIM_START_MARKER_MS : START_MARKER_MS) : 0,
+        dot ? (simForced() ? SIM_START_MARKER_MS : START_MARKER_MS) : 0,
       )
     })
 
@@ -181,6 +191,7 @@ export function TextReading({ text, mode, voice = null, fontPx = READING_FONT_PX
             geometry: cal?.geometry ?? sessionGeometry(),
             accuracyDeg: cal?.accuracyDeg ?? null,
             checkPassed: currentCheck().passed,
+            startGraceMs: p.startMarker ? undefined : CONTINUED_START_GRACE_MS,
           }
         : null,
       voice: p.voice,
