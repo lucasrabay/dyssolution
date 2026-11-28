@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { computeValidation } from '../analysis/calibration.ts'
 import type { FaceBox } from './provider.ts'
-import { lineTimesMs, assignableLinePct } from './lineTimes.ts'
 import { assessFraming, assessLight, estimateDistanceCm, screenGeometry, DEFAULT_DISTANCE_CM } from './quality.ts'
 import { CALIBRATION_POINTS, VALIDATION_POINTS, toViewport } from './targets.ts'
-import type { Fixation } from '../types.ts'
 
 /** A face box `w` wide (fraction of the frame), centred on (cx, cy). */
 const box = (w: number, cx = 0.5, cy = 0.45): FaceBox => ({ x: cx - w / 2, y: cy - w * 0.95, w, h: w * 1.9 })
@@ -89,23 +87,5 @@ describe('calibration and validation targets', () => {
       expect(p.y).toBeGreaterThan(0)
       expect(p.y).toBeLessThan(1)
     }
-  })
-})
-
-const fix = (line: number | null, tStart: number, tEnd: number): Fixation => ({ index: 0, tStart, tEnd, duration: tEnd - tStart, x: 0, y: 0, n: 5, line })
-
-describe('lineTimesMs', () => {
-  it('splits the reading at the sweeps when every line change was found', () => {
-    const sweeps = [
-      { tStart: 990, tEnd: 1010, dropPx: 400 },
-      { tStart: 2990, tEnd: 3010, dropPx: 400 },
-    ]
-    expect(lineTimesMs(3, sweeps, [], 0, 4500)).toEqual([1000, 2000, 1500])
-  })
-
-  it('falls back to fixation spans, null where a line has none', () => {
-    const times = lineTimesMs(3, [], [fix(0, 100, 300), fix(0, 400, 900), fix(2, 1000, 1200)], 0, 1500)
-    expect(times).toEqual([800, null, 200])
-    expect(assignableLinePct(times)).toBeCloseTo(66.67, 1)
   })
 })

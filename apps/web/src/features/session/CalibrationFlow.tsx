@@ -45,6 +45,7 @@ import {
   runningEstimators,
   sessionGeometry,
   setCalibration,
+  setCheck,
   simForced,
   startCandidates,
   startGaze,
@@ -163,6 +164,12 @@ function RealCalibration({ probe, onDone, onFallback }: CalibrationFlowProps) {
           setPhase({ kind: 'running', stage, dot, popping, note }),
         )
         if (signal.aborted) return
+        // Pass or fail, the session's record reports how the dot check ended.
+        setCheck({
+          estimator: outcome.estimator ? contractEstimator(outcome.estimator) : null,
+          correctLinePct: outcome.correctLinePct,
+          passed: outcome.passed,
+        })
         if (!outcome.passed && attempt < 2) {
           setPhase({ kind: 'running', stage: 'calibrate', dot: null, popping: false, note: s.calRetrying })
           await sleep(1500, signal)

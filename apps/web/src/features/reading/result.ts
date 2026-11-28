@@ -1,8 +1,8 @@
 // Turns one finished reading (trace + gaze session) into the ReadingTextResult
 // the result feature reads. Pure, so it is tested without a browser.
 
+import { wordsPerMinute as wordsPerMinuteOf, type GazeFailure, type ReadingRecord, type VoiceFailure } from '@dyssolution/gaze'
 import type { ReadingTextResult } from '../assessment/types.ts'
-import type { TextGazeRecord } from '../assessment/types.ts'
 import {
   buildWordMap,
   eyeVoiceSpanMs,
@@ -16,9 +16,9 @@ import {
 
 export interface TextResultInput {
   trace: ReadingTrace
-  /** The gaze session, when the camera was used. */
-  session: TextGazeRecord | null
-  /** Time per line from the gaze session, when there was one. */
+  /** The session's record of the reading, when the camera was used. */
+  session: ReadingRecord | null
+  /** Time per line from the gaze, when it could be measured. */
   sessionLineTimes: (number | null)[] | null
 }
 
@@ -85,68 +85,102 @@ export function mergeScreenResults(textId: string, parts: readonly ReadingTextRe
         ? Math.round(spans.reduce((a, p) => a + (p.eyeVoiceSpanMs as number) * p.wordCount, 0) / spanWords)
         : null,
     lineTimesMs: parts.flatMap((p) => p.lineTimesMs),
-    session: sessions.every((s) => s !== null) ? mergeGazeRecords(textId, sessions as TextGazeRecord[]) : null,
+    session: sessions.every((s) => s !== null) ? mergeReadings(textId, sessions as ReadingRecord[]) : null,
     screenCount: parts.length,
   }
 }
 
+const GAZE_FAILURES: readonly GazeFailure[] = ['check-failed', 'low-sample-rate', 'too-few-fixations', 'line-count-mismatch']
+const VOICE_FAILURES: readonly VoiceFailure[] = ['no-microphone', 'no-speech']
+
 /**
- * The gaze sessions of a text's screens as one record. Counts and per-line
- * dwell add up; the mean fixation is weighted by fixations and the sampling
- * rate by reading time. The median fixation cannot be recovered from the
- * screens' medians, so it is null.
+ * The session's records of a text's screens as one record of the text, in the
+ * contract's shape. The clock, the words and the line changes add up; the
+ * sampling rate is weighted by reading time and the mean fixation by
+ * fixations; time per line is the screens' lines one after the other.
+ *
+ * A text is measured only when every one of its screens was. As soon as one
+ * screen's gaze (or voice) gave no result, the text's gives none either, with
+ * the reasons of the screens that failed, so a partly measured text never
+ * passes for a fully measured one.
  */
-export function mergeGazeRecords(textId: string, records: readonly TextGazeRecord[]): TextGazeRecord {
+export function mergeReadings(textId: string, records: readonly ReadingRecord[]): ReadingRecord {
   const first = records[0]
-  const readingMs = records.reduce((a, r) => a + r.readingMs, 0)
-  const fixations = records.reduce((a, r) => a + r.measures.fixationCount, 0)
-  const weighted = (value: (r: TextGazeRecord) => number | null, weight: (r: TextGazeRecord) => number): number | null => {
+  const total = (f: (r: ReadingRecord) => number) => records.reduce((a, r) => a + f(r), 0)
+  const weighted = (value: (r: ReadingRecord) => number | null, weight: (r: ReadingRecord) => number): number | null => {
     const known = records.filter((r) => value(r) !== null && weight(r) > 0)
     const w = known.reduce((a, r) => a + weight(r), 0)
     return w > 0 ? known.reduce((a, r) => a + (value(r) as number) * weight(r), 0) / w : null
   }
-  const mean = (value: (r: TextGazeRecord) => number | null): number | null => weighted(value, () => 1)
-  const total = (f: (r: TextGazeRecord) => number) => records.reduce((a, r) => a + f(r), 0)
+  const wordCount = total((r) => r.wordCount)
+  const readingMs = total((r) => r.readingMs)
+
+  const measures = records.map((r) => (r.gaze.status === 'measured' ? r.gaze.measures : null))
+  let gaze: ReadingRecord['gaze']
+  if (measures.every((m) => m !== null)) {
+    const fixationCount = measures.reduce((a, m) => a + m.fixationCount, 0)
+    const lineStarts = measures.filter((m) => m.meanLineStartFixationMs !== null)
+    const lineStartLines = lineStarts.reduce((a, m) => a + m.lineDwellMs.length, 0)
+    gaze = {
+      status: 'measured',
+      measures: {
+        fixationCount,
+        meanFixationMs: fixationCount > 0 ? measures.reduce((a, m) => a + m.meanFixationMs * m.fixationCount, 0) / fixationCount : 0,
+        lineDwellMs: measures.flatMap((m) => m.lineDwellMs),
+        meanLineStartFixationMs:
+          lineStartLines > 0
+            ? lineStarts.reduce((a, m) => a + (m.meanLineStartFixationMs as number) * m.lineDwellMs.length, 0) / lineStartLines
+            : null,
+        regressionCount: measures.reduce((a, m) => a + m.regressionCount, 0),
+      },
+    }
+  } else {
+    const failed = new Set(records.flatMap((r) => (r.gaze.status === 'not-measurable' ? r.gaze.reasons : [])))
+    gaze = { status: 'not-measurable', reasons: GAZE_FAILURES.filter((reason) => failed.has(reason)) }
+  }
+
+  let voice: ReadingRecord['voice'] = null
+  if (records.every((r) => r.voice !== null)) {
+    const voices = records.map((r) => (r.voice?.status === 'measured' ? r.voice.measures : null))
+    if (voices.every((v) => v !== null)) {
+      const speechMs = voices.reduce((a, v) => a + v.speechMs, 0)
+      voice = { status: 'measured', measures: { speechMs, wordsPerMinute: wordsPerMinuteOf(wordCount, speechMs) } }
+    } else {
+      const failed = new Set(records.flatMap((r) => (r.voice?.status === 'not-measurable' ? r.voice.reasons : [])))
+      voice = { status: 'not-measurable', reasons: VOICE_FAILURES.filter((reason) => failed.has(reason)) }
+    }
+  }
+
   return {
-    contractVersion: first.contractVersion,
     textId,
-    startedAt: first.startedAt,
+    mode: first.mode,
+    wordCount,
     readingMs,
-    quality: {
-      estimator: first.quality.estimator,
-      samplesPerSecond: weighted((r) => r.quality.samplesPerSecond, (r) => r.readingMs) ?? first.quality.samplesPerSecond,
-      validSamplePct: weighted((r) => r.quality.validSamplePct, (r) => r.readingMs) ?? first.quality.validSamplePct,
-      accuracyDeg: mean((r) => r.quality.accuracyDeg),
-      correctLinePct: mean((r) => r.quality.correctLinePct),
-      lineChangesDetected: total((r) => r.quality.lineChangesDetected),
-      lineChangesExpected: total((r) => r.quality.lineChangesExpected),
+    wordsPerMinute: wordsPerMinuteOf(wordCount, readingMs),
+    gaze,
+    gazeQuality: {
+      samplesPerSecond: weighted((r) => r.gazeQuality.samplesPerSecond, (r) => r.readingMs) ?? first.gazeQuality.samplesPerSecond,
+      validSamplePct: weighted((r) => r.gazeQuality.validSamplePct, (r) => r.readingMs) ?? first.gazeQuality.validSamplePct,
+      accuracyDeg: weighted((r) => r.gazeQuality.accuracyDeg, () => 1),
+      lineChangesDetected: total((r) => r.gazeQuality.lineChangesDetected),
+      lineChangesExpected: total((r) => r.gazeQuality.lineChangesExpected),
     },
-    measures: {
-      fixationCount: fixations,
-      meanFixationMs: weighted((r) => r.measures.meanFixationMs, (r) => r.measures.fixationCount),
-      medianFixationMs: null,
-      forwardCount: total((r) => r.measures.forwardCount),
-      regressionCount: total((r) => r.measures.regressionCount),
-      returnSweepCount: total((r) => r.measures.returnSweepCount),
-      otherCount: total((r) => r.measures.otherCount),
-      unassignedFixations: total((r) => r.measures.unassignedFixations),
-      dwellPerLineMs: records.flatMap((r) => r.measures.dwellPerLineMs),
-    },
+    voice,
   }
 }
 
 /**
- * Share of the reading that could be put on a line, percent: assigned
- * fixations over all fixations. When the session reports no fixations, the
- * share of lines with any dwell time stands in; null without a session.
+ * Share of the text's lines the gaze put a time on, percent. Null without a
+ * session (no camera). With one whose gaze could not be measured it is 0:
+ * no line got a time, which is what the result's quality gate has to see.
  */
-export function assignableLinePct(session: TextGazeRecord | null, lineCount: number): number | null {
+export function assignableLinePct(session: ReadingRecord | null, lineCount: number): number | null {
   if (!session) return null
-  const m = session.measures
-  if (m.fixationCount > 0) return Math.round((100 * (m.fixationCount - m.unassignedFixations)) / m.fixationCount)
-  if (lineCount === 0) return null
-  const withDwell = m.dwellPerLineMs.filter((d) => d > 0).length
-  return withDwell === 0 ? null : Math.round((100 * withDwell) / lineCount)
+  if (session.gaze.status !== 'measured') return 0
+  const lines = session.gaze.measures.lineDwellMs
+  const count = Math.max(lineCount, lines.length)
+  if (count === 0) return null
+  return Math.round((100 * lines.filter((ms) => ms !== null && ms > 0).length) / count)
 }
 
 /** Lines the replay marks "não atribuível": no time could be put on them. */

@@ -1,5 +1,4 @@
-import type { ReadingText, TextLayout } from '@dyssolution/gaze'
-import type { TextGazeRecord } from '../assessment/types.ts'
+import type { ReadingMode, ReadingRecord, ReadingText, SessionRecord, SessionRequest, TextLayout } from '@dyssolution/gaze'
 import type { CalibrationResult, EnvironmentResult, Provenance } from '../assessment/types.ts'
 
 /**
@@ -16,19 +15,49 @@ export interface LiveGaze {
   line: number | null
 }
 
-export interface ReadingSessionProps {
+/**
+ * Where the voice of a reading aloud comes from: a voice-activity detector
+ * that has been listening since `t0`. The session owns the reading's window,
+ * so it cuts the segments to it and builds the voice outcome. No audio passes
+ * through here, only when speech started and stopped.
+ */
+export interface VoiceSource {
+  /** performance.now() at which the detector's clock started. */
+  t0: number
+  /** Stretches of speech so far, in ms since `t0`. */
+  segments: () => { startMs: number; endMs: number }[]
+}
+
+/** What `onDone` says about a reading beside its record. */
+export interface ReadingInfo {
+  /** 'simulado' when the gaze came from the simulated estimator (`?sim=1`), which the record itself cannot say. */
+  provenance: Provenance
+}
+
+/** One text read once: the per-reading half of the session. */
+export interface TextReadingProps {
   text: ReadingText
-  /** Oral reading also records voice in the reading feature; the session only does gaze. */
-  mode: 'oral' | 'silent'
-  /** Font size in px; the fixed layout of docs/ux-brief.md §4. Default 32. */
+  mode: ReadingMode
+  /** For a reading aloud. Null or absent means there was no microphone. */
+  voice?: VoiceSource | null
+  /** Font size in px; the fixed layout of docs/ux-brief.md §4. Default READING_FONT_PX. */
   fontPx?: number
-  /** Called once the text is laid out, with line boxes relative to the text block. */
+  /**
+   * Called when the text appears, which is when the reading's clock starts,
+   * with line boxes relative to the text block.
+   */
   onLayout?: (layout: TextLayout, block: { width: number; height: number }) => void
   onLiveGaze?: (gaze: LiveGaze) => void
-  /** Called when the reader finishes. `provenance` says if the gaze was real. */
-  onDone: (record: TextGazeRecord, info: { provenance: Provenance; lineTimesMs: (number | null)[] }) => void
-  /** Called when the session cannot measure (no face, bad signal), with a reason in PT-BR. */
-  onUnmeasurable?: (reason: string) => void
+  /** Called once, when the reader finishes. The record is the contract's, with reasons where a measurement gave none. */
+  onDone: (reading: ReadingRecord, info: ReadingInfo) => void
+}
+
+/** A whole session for a request: the contract's component. */
+export interface ReadingSessionProps {
+  request: SessionRequest
+  /** The one detector that listens through every reading aloud, when there is a microphone. */
+  voice?: VoiceSource | null
+  onDone: (record: SessionRecord, info: ReadingInfo) => void
 }
 
 export interface CalibrationFlowProps {

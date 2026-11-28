@@ -6,8 +6,7 @@
 // DEMO_RECORD_LOW            the same setup → baixo
 // DEMO_RECORD_INCONCLUSIVE   the same child, calibration failed and lines unassignable → inconclusivo
 
-import { CONTRACT_VERSION } from '@dyssolution/gaze'
-import type { TextGazeRecord } from '../assessment/types.ts'
+import type { ReadingMode, ReadingRecord } from '@dyssolution/gaze'
 import type {
   AssessmentRecord,
   CalibrationResult,
@@ -40,36 +39,53 @@ function clock() {
   }
 }
 
-function session(textId: string, startedAt: string, readingMs: number, lineTimes: (number | null)[], v: Variant, r: () => number): TextGazeRecord {
+/**
+ * The session's record of one demo text, in the contract's shape. In the
+ * inconclusive variant the laptop was too slow and the line changes did not
+ * match, so its gaze gives reasons and no numbers, as a real one would.
+ */
+function session(
+  textId: string,
+  mode: ReadingMode,
+  words: number,
+  readingMs: number,
+  lineTimes: (number | null)[],
+  v: Variant,
+  r: () => number,
+): ReadingRecord {
   const bad = v === 'inconclusive'
   const fixMs = v === 'low' ? 245 : 318
-  const assigned = lineTimes.map((x) => (x === null ? 0 : Math.round(x * 0.84)))
   const fixationCount = Math.round((readingMs * 0.86) / fixMs)
+  const speechMs = Math.round(readingMs * 0.94)
   return {
-    contractVersion: CONTRACT_VERSION,
     textId,
-    startedAt,
+    mode,
+    wordCount: words,
     readingMs,
-    quality: {
-      estimator: 'mediapipe',
+    wordsPerMinute: Math.round((words * 60_000) / readingMs),
+    gaze: bad
+      ? { status: 'not-measurable', reasons: ['low-sample-rate', 'line-count-mismatch'] }
+      : {
+          status: 'measured',
+          measures: {
+            fixationCount,
+            meanFixationMs: fixMs,
+            lineDwellMs: lineTimes.map((x) => (x === null ? null : Math.round(x * 0.84))),
+            meanLineStartFixationMs: fixMs + 58,
+            regressionCount: Math.round(fixationCount * (v === 'low' ? 0.12 : 0.21)),
+          },
+        },
+    gazeQuality: {
       samplesPerSecond: bad ? 13 : 23 + Math.round(r() * 2),
       validSamplePct: bad ? 71 : 92,
       accuracyDeg: bad ? 5.4 : 2.1,
-      correctLinePct: bad ? 41 : 81,
       lineChangesDetected: bad ? Math.max(0, lineTimes.length - 3) : lineTimes.length - 1,
       lineChangesExpected: lineTimes.length - 1,
     },
-    measures: {
-      fixationCount,
-      meanFixationMs: fixMs,
-      medianFixationMs: fixMs - 22,
-      forwardCount: Math.round(fixationCount * 0.62),
-      regressionCount: Math.round(fixationCount * (v === 'low' ? 0.12 : 0.21)),
-      returnSweepCount: lineTimes.length - 1,
-      otherCount: Math.round(fixationCount * 0.06),
-      unassignedFixations: lineTimes.filter((x) => x === null).length * 9 + (bad ? 20 : 2),
-      dwellPerLineMs: assigned,
-    },
+    voice:
+      mode === 'aloud'
+        ? { status: 'measured', measures: { speechMs, wordsPerMinute: Math.round((words * 60_000) / speechMs) } }
+        : null,
   }
 }
 
@@ -102,7 +118,6 @@ function oralReading(v: Variant, base: ModuleBase, r: () => number): OralReading
     const readingMs = Math.round(((s.words - s.errors) / s.wcpm) * 60_000)
     const lineTimesMs = lines(readingMs, v === 'low' ? [1, 1, 1.05, 1] : weights[i], r)
     const textId = `demo-oral-${i + 1}`
-    const startedAt = new Date(Date.parse(base.startedAt) + 20_000 + i * 70_000).toISOString()
     return {
       textId,
       wordCount: s.words,
@@ -112,7 +127,7 @@ function oralReading(v: Variant, base: ModuleBase, r: () => number): OralReading
       errors: s.errors,
       eyeVoiceSpanMs: s.evs,
       lineTimesMs,
-      session: session(textId, startedAt, readingMs, lineTimesMs, v, r),
+      session: session(textId, 'aloud', s.words, readingMs, lineTimesMs, v, r),
     }
   })
   return { ...base, texts }
@@ -128,8 +143,9 @@ function silentReading(v: Variant, base: ModuleBase, r: () => number): SilentRea
     assignableLinePct = 80
   }
   if (v === 'inconclusive') {
-    lineTimesMs = lineTimesMs.map((x, i) => (i === 1 || i === 2 || i === 4 ? null : x))
-    assignableLinePct = 38
+    // The gaze could not be measured: no line has a time.
+    lineTimesMs = lineTimesMs.map(() => null)
+    assignableLinePct = 0
   }
   const textId = 'demo-silent-1'
   return {
@@ -143,7 +159,7 @@ function silentReading(v: Variant, base: ModuleBase, r: () => number): SilentRea
       errors: null,
       eyeVoiceSpanMs: null,
       lineTimesMs,
-      session: session(textId, base.startedAt, readingMs, lineTimesMs, v, r),
+      session: session(textId, 'silent', words, readingMs, lineTimesMs, v, r),
     },
     assignableLinePct,
   }

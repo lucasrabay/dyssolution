@@ -11,20 +11,34 @@
 //
 //   node -e "import('./apps/web/src/features/reading/prerecorded.ts').then(m => process.stdout.write(JSON.stringify(m.buildPrerecorded())))" > apps/web/public/demo/prerecorded-session.json
 
-import { CONTRACT_VERSION, DEFAULT_PIPELINE, analyzeRecording, type GazeSample, type LineBox, type ScreenGeometry, type TextLayout, type WordBox } from '@dyssolution/gaze'
-import type { TextGazeRecord } from '../assessment/types.ts'
+import {
+  DEFAULT_PIPELINE,
+  analyzeRecording,
+  gazeResult,
+  wordCount,
+  wordsPerMinute,
+  type GazeSample,
+  type LineBox,
+  type ReadingRecord,
+  type ScreenGeometry,
+  type TextLayout,
+  type WordBox,
+} from '@dyssolution/gaze'
 import { gaussian, mulberry32, planReadingScanpath, sampleScanpath, type PlannedFixation } from '@dyssolution/gaze/testing'
 import { READING_TEXTS, countSyllables } from '../texts/index.ts'
 import { normalizeGaze, type ReadingTrace, type TraceGaze, type VoiceSegment } from './timeline.ts'
 
-export const PRERECORDED_FORMAT = 'dyssolution.prerecorded/1'
+/** /2: each text's `session` is the session contract's ReadingRecord (version 1), and the start time is the session's. */
+export const PRERECORDED_FORMAT = 'dyssolution.prerecorded/2'
 
 export interface PrerecordedSession {
   format: typeof PRERECORDED_FORMAT
   provenance: 'simulado'
   note: string
+  /** ISO 8601 time the simulated session is said to have started. */
+  startedAt: string
   setup: { ageBand: '6-9'; age: number }
-  texts: { trace: ReadingTrace; session: TextGazeRecord }[]
+  texts: { trace: ReadingTrace; session: ReadingRecord }[]
 }
 
 const FONT_PX = 32
@@ -131,27 +145,36 @@ export function buildPrerecorded(seed = 2026): PrerecordedSession {
     const voice = voiceFollowing(fixations, layout, rng, lagMs)
     const durationMs = Math.round(Math.max(voice[voice.length - 1].endMs, fixations[fixations.length - 1].tEnd) + 500)
 
+    // The same limits as a real reading decide whether the gaze is given.
     const analysis = analyzeRecording(samples, layout.lines, GEOMETRY, DEFAULT_PIPELINE)
-    const session: TextGazeRecord = {
-      contractVersion: CONTRACT_VERSION,
+    const { gaze: measured, gazeQuality } = gazeResult(analysis, { checkPassed: true, accuracyDeg: null })
+    const words = wordCount(text)
+    const speechMs = Math.round(voice[voice.length - 1].endMs - voice[0].startMs)
+    const session: ReadingRecord = {
       textId: text.id,
-      startedAt: new Date(Date.UTC(2026, 10, 28, 14, 5 + ti, 0)).toISOString(),
+      mode: 'aloud',
+      wordCount: words,
       readingMs: durationMs,
-      quality: {
-        estimator: 'mediapipe',
-        samplesPerSecond: Math.round(analysis.sampling.hz ?? 30),
-        validSamplePct: Math.round(analysis.sampling.validPct ?? 0),
-        accuracyDeg: null,
-        correctLinePct: null,
-        lineChangesDetected: analysis.sweeps.length,
-        lineChangesExpected: analysis.lineChangesExpected,
+      wordsPerMinute: Math.round(wordsPerMinute(words, durationMs)),
+      gaze:
+        measured.status === 'measured'
+          ? {
+              status: 'measured',
+              measures: {
+                ...measured.measures,
+                meanFixationMs: Math.round(measured.measures.meanFixationMs),
+                lineDwellMs: measured.measures.lineDwellMs.map((ms) => (ms === null ? null : Math.round(ms))),
+                meanLineStartFixationMs:
+                  measured.measures.meanLineStartFixationMs === null ? null : Math.round(measured.measures.meanLineStartFixationMs),
+              },
+            }
+          : measured,
+      gazeQuality: {
+        ...gazeQuality,
+        samplesPerSecond: Math.round(gazeQuality.samplesPerSecond),
+        validSamplePct: Math.round(gazeQuality.validSamplePct),
       },
-      measures: {
-        ...analysis.metrics,
-        meanFixationMs: analysis.metrics.meanFixationMs === null ? null : Math.round(analysis.metrics.meanFixationMs),
-        medianFixationMs: analysis.metrics.medianFixationMs === null ? null : Math.round(analysis.metrics.medianFixationMs),
-        dwellPerLineMs: analysis.metrics.dwellPerLineMs.map(Math.round),
-      },
+      voice: { status: 'measured', measures: { speechMs, wordsPerMinute: Math.round(wordsPerMinute(words, speechMs)) } },
     }
     const gaze: TraceGaze[] = samples.map((s) =>
       normalizeGaze({ t: s.t, x: s.x, y: s.y, line: s.x === null ? null : lineAt(fixations, s.t) }, layout, block),
@@ -173,6 +196,7 @@ export function buildPrerecorded(seed = 2026): PrerecordedSession {
     format: PRERECORDED_FORMAT,
     provenance: 'simulado',
     note: 'Synthetic session for the demo fallback: simulated gaze (@dyssolution/gaze/testing) and a voice timeline that follows it. No real person.',
+    startedAt: new Date(Date.UTC(2026, 10, 28, 14, 5, 0)).toISOString(),
     setup: { ageBand: '6-9', age: 8 },
     texts,
   }

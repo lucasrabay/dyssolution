@@ -1,12 +1,11 @@
-// One text being read, live: the gaze session (camera) or the voice-only
-// stage, voice activity on the side, and the stream to the observer window.
-// The reader's screen shows only the text and the "Terminei" button.
+// One text being read, live: the session's reading screen, voice activity on
+// the side, and the stream to the observer window. The reader's screen shows
+// only the text; the space bar (or the "Terminei" button) ends it.
 
-import type { ReadingText, TextLayout } from '@dyssolution/gaze'
-import type { TextGazeRecord } from '../assessment/types.ts'
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import type { ReadingRecord, ReadingText, TextLayout } from '@dyssolution/gaze'
+import { useCallback, useEffect, useRef } from 'react'
 import type { Provenance } from '../assessment/types.ts'
-import { ReadingDone, ReadingSession, type LiveGaze } from '../session/index.ts'
+import { TextReading, type LiveGaze, type ReadingInfo } from '../session/index.ts'
 import type { Vad } from '../../lib/audio/vad.ts'
 import { newRunId, type Broadcaster, type TextMessage } from './channel.ts'
 import { traceReadingMs, traceSpanMs } from './player.ts'
@@ -32,7 +31,9 @@ export interface LiveVoice {
 
 export interface LiveFinish {
   trace: ReadingTrace
-  session: TextGazeRecord | null
+  /** The session's record of this reading (session contract v1); null without a camera. */
+  session: ReadingRecord | null
+  /** Time on each line from the gaze, when it could be measured. */
   sessionLineTimes: (number | null)[] | null
 }
 
@@ -44,10 +45,14 @@ export interface LiveReadingProps {
   broadcaster: Broadcaster
   meta: Pick<TextMessage, 'title' | 'role' | 'index' | 'count'>
   onFinish: (f: LiveFinish) => void
-  onUnmeasurable: (reason: string) => void
+  /**
+   * No longer called. A reading is not cut short when the gaze is lost: the
+   * clock and the voice go on, and `session.gaze` gives the reasons at the end.
+   */
+  onUnmeasurable?: (reason: string) => void
 }
 
-export function LiveReading({ text, kind, camera, voice, broadcaster, meta, onFinish, onUnmeasurable }: LiveReadingProps) {
+export function LiveReading({ text, kind, camera, voice, broadcaster, meta, onFinish }: LiveReadingProps) {
   const startRef = useRef<number | null>(null)
   const layoutRef = useRef<{ layout: TextLayout; block: { width: number; height: number } } | null>(null)
   const gazeRef = useRef<TraceGaze[]>([])
@@ -110,14 +115,15 @@ export function LiveReading({ text, kind, camera, voice, broadcaster, meta, onFi
     return () => cancelAnimationFrame(raf)
   }, [text])
 
-  const finish = useCallback((session: TextGazeRecord | null, info: { provenance: Provenance; lineTimesMs: (number | null)[] } | null) => {
+  const finish = useCallback((reading: ReadingRecord, info: ReadingInfo) => {
     if (doneRef.current) return
     doneRef.current = true
     const p = props.current
     const start = startRef.current ?? performance.now()
-    const durationMs = Math.round(performance.now() - start)
+    // The session's clock: from the text appearing to the space bar going down.
+    const durationMs = reading.readingMs
     const voiceSegs = p.voice ? clipSegments(p.voice.vad.segments(), start - p.voice.t0, start - p.voice.t0 + durationMs) : null
-    if (info) lastGazeProvenance = info.provenance
+    if (p.camera) lastGazeProvenance = info.provenance
     const trace: ReadingTrace = {
       textId: p.text.id,
       lines: p.text.lines,
@@ -125,52 +131,31 @@ export function LiveReading({ text, kind, camera, voice, broadcaster, meta, onFi
       durationMs,
       gaze: p.camera ? gazeRef.current.slice() : null,
       voice: voiceSegs?.map((s) => ({ startMs: Math.round(s.startMs), endMs: Math.round(s.endMs) })) ?? null,
-      gazeProvenance: p.camera ? (info?.provenance ?? 'simulado') : null,
+      gazeProvenance: p.camera ? info.provenance : null,
       voiceProvenance: p.voice?.provenance ?? null,
       prerecorded: false,
     }
     p.broadcaster.send({ type: 'end', runId: runRef.current, t: durationMs, readingMs: traceReadingMs(trace), eyeVoiceSpanMs: traceSpanMs(trace) })
-    p.onFinish({ trace, session, sessionLineTimes: info?.lineTimesMs ?? null })
+    // Without a camera there is no gaze session to report. With one, time per
+    // line is given only when the gaze of this reading could be measured.
+    p.onFinish({
+      trace,
+      session: p.camera ? reading : null,
+      sessionLineTimes: p.camera && reading.gaze.status === 'measured' ? reading.gaze.measures.lineDwellMs : null,
+    })
   }, [])
 
-  if (camera) {
-    return (
-      <ReadingSession
-        text={text}
-        mode={kind}
-        onLayout={onLayout}
-        onLiveGaze={onLiveGaze}
-        onDone={(record, info) => finish(record, info)}
-        onUnmeasurable={(reason) => {
-          doneRef.current = true
-          onUnmeasurable(reason)
-        }}
-      />
-    )
-  }
-  return <VoiceReadingStage text={text} onReady={begin} onDone={() => finish(null, null)} />
-}
-
-/**
- * The voice-only reading screen: the same fixed layout and classes as the
- * gaze session (features/session), with no camera behind it.
- */
-export function VoiceReadingStage({ text, fontPx = 32, onReady, onDone }: { text: ReadingText; fontPx?: number; onReady: () => void; onDone: () => void }) {
-  const ready = useRef(onReady)
-  ready.current = onReady
-  useLayoutEffect(() => ready.current(), [text])
+  // The same reading screen with or without a camera: the dot on the first
+  // word, the text, the space bar to finish. Without a calibrated estimator
+  // the session records no gaze and says so.
   return (
-    <div className="reading-stage">
-      <div className="reading-text" style={{ fontSize: fontPx }}>
-        {text.lines.map((line, i) => (
-          <p key={i} className="reading-line" data-line={i}>
-            {line.split(' ').map((w, j) => (
-              <span key={j} className="reading-word" data-word>{w} </span>
-            ))}
-          </p>
-        ))}
-      </div>
-      <ReadingDone onDone={onDone} />
-    </div>
+    <TextReading
+      text={text}
+      mode={kind === 'oral' ? 'aloud' : 'silent'}
+      voice={voice ? { t0: voice.t0, segments: voice.vad.segments } : null}
+      onLayout={onLayout}
+      onLiveGaze={onLiveGaze}
+      onDone={finish}
+    />
   )
 }
