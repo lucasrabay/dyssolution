@@ -32,3 +32,4 @@ What gets easier, what gets harder, and what would make us revisit it.
 | [0002](0002-two-estimators-and-the-licence.md) | Carry both estimators, pick one per session, and what that does to the licence |
 | [0003](0003-what-came-from-dysdetect.md) | What was copied from the prototype |
 | [0004](0004-session-contract-v1.md) | Version 1 of the session contract, and audio |
+| [0006](0006-three-age-bands.md) | Three age bands, each with its own texts and its own yardstick (proposed) |

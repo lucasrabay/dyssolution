@@ -128,6 +128,10 @@ export interface ReadingTextResult {
   lineTimesMs: (number | null)[]
   /** The gaze session, when the camera was used. */
   session: TextGazeRecord | null
+  /** Screens the text was shown on; absent or 1 when it fit one screen. */
+  screenCount?: number
+  /** Whether the question after the text was answered right; absent or null when none was asked. */
+  comprehensionCorrect?: boolean | null
 }
 export interface OralReadingResult extends ModuleBase {
   texts: ReadingTextResult[]

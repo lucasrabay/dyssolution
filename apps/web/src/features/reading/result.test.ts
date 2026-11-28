@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { TextGazeRecord } from '../assessment/types.ts'
+import type { ReadingTextResult, TextGazeRecord } from '../assessment/types.ts'
 import { CONTRACT_VERSION } from '@dyssolution/gaze'
-import { assignableLinePct, textResult, unassignableLines } from './result.ts'
+import { assignableLinePct, mergeScreenResults, textResult, unassignableLines } from './result.ts'
 import { buildPrerecorded, isPrerecorded, syntheticLayout } from './prerecorded.ts'
 import type { ReadingTrace } from './timeline.ts'
 
@@ -93,5 +93,58 @@ describe('pre-recorded session', () => {
     expect(layout.words).toHaveLength(3)
     expect(layout.lines[0].right).toBeCloseTo(5 * 19.2)
     expect(block.height).toBeCloseTo(2 * 83.2)
+  })
+})
+
+describe('mergeScreenResults', () => {
+  const part = (over: Partial<ReadingTextResult> = {}): ReadingTextResult => ({
+    textId: 't.tela-1', wordCount: 20, lineCount: 4, readingMs: 10_000, wcpm: 120, errors: null,
+    eyeVoiceSpanMs: 800, lineTimesMs: [2000, 2500, 2500, 3000], session: session(), ...over,
+  })
+
+  it('adds up times, words and lines in reading order', () => {
+    const r = mergeScreenResults('t', [part(), part({ wordCount: 10, lineCount: 3, readingMs: 6000, lineTimesMs: [2000, 2000, 2000] })])
+    expect(r.textId).toBe('t')
+    expect(r.screenCount).toBe(2)
+    expect(r.wordCount).toBe(30)
+    expect(r.lineCount).toBe(7)
+    expect(r.readingMs).toBe(16_000)
+    expect(r.lineTimesMs).toEqual([2000, 2500, 2500, 3000, 2000, 2000, 2000])
+  })
+
+  it('takes WCPM as all words over the summed voiced time, not the mean of the screens', () => {
+    // 20 words at 120 wcpm is 10 s; 10 words at 60 wcpm is 10 s: 30 words in 20 s.
+    const r = mergeScreenResults('t', [part({ wcpm: 120 }), part({ wordCount: 10, wcpm: 60 })])
+    expect(r.wcpm).toBeCloseTo(90)
+  })
+
+  it('weights the eye-voice span by words', () => {
+    const r = mergeScreenResults('t', [part({ eyeVoiceSpanMs: 600 }), part({ wordCount: 60, eyeVoiceSpanMs: 1000 })])
+    expect(r.eyeVoiceSpanMs).toBe(900)
+  })
+
+  it('gives no WCPM, span or gaze session when one screen lacks it', () => {
+    const r = mergeScreenResults('t', [part(), part({ wcpm: null, eyeVoiceSpanMs: null, session: null })])
+    expect(r.wcpm).toBeNull()
+    expect(r.eyeVoiceSpanMs).toBeNull()
+    expect(r.session).toBeNull()
+  })
+
+  it('joins the gaze sessions: counts and dwell add up, the median fixation is dropped', () => {
+    const r = mergeScreenResults('t', [part(), part({ session: session({ fixationCount: 10, meanFixationMs: 400, dwellPerLineMs: [900] }) })])
+    const m = r.session!.measures
+    expect(r.session!.textId).toBe('t')
+    expect(m.fixationCount).toBe(30)
+    expect(m.meanFixationMs).toBeCloseTo(300)
+    expect(m.medianFixationMs).toBeNull()
+    expect(m.dwellPerLineMs).toEqual([2600, 2100, 900])
+    expect(r.session!.quality.lineChangesExpected).toBe(2)
+  })
+
+  it('returns a single screen as it is, under the text id', () => {
+    const r = mergeScreenResults('t', [part()])
+    expect(r.textId).toBe('t')
+    expect(r.wcpm).toBe(120)
+    expect(r.screenCount).toBe(1)
   })
 })

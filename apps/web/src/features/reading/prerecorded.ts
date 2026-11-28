@@ -1,5 +1,5 @@
 // The pre-recorded demo session: synthetic gaze and voice for the three oral
-// texts of the 6-9 band (ordinary case, as for an 8-year-old), so the demo
+// texts of the 3º ano set (first screen of each, ordinary case, as for an 8-year-old), so the demo
 // survives a live failure. No real person's data: the gaze comes from the
 // simulated scanpath of @dyssolution/gaze/testing, sampled like a 30 Hz webcam
 // with noise and dropouts, and run through the real analysis pipeline; the
@@ -110,7 +110,9 @@ function lineAt(fixations: readonly PlannedFixation[], t: number): number | null
 
 export function buildPrerecorded(seed = 2026): PrerecordedSession {
   const rng = mulberry32(seed)
-  const texts = READING_TEXTS['6-9'].oral.map((text, ti) => {
+  // The first screen of each 3º ano oral text: one screen per demo text keeps
+  // the recording short.
+  const texts = READING_TEXTS.grade3.oral.map(({ screens: [text] }, ti) => {
     const { layout, block } = syntheticLayout(text.lines)
     // A young reader with frequent regressions; fixation durations retimed below.
     const plan = planReadingScanpath(layout, rng, {

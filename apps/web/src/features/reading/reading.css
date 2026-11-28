@@ -165,3 +165,7 @@ html.rd-observer-page, html.rd-observer-page body { background: color-mix(in srg
 @media (prefers-reduced-motion: reduce) {
   .rd-gaze-line { transition: none; }
 }
+
+/* the question after a measured text */
+.rd-question-options { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-3); max-width: 32rem; }
+.rd-question-options .btn { justify-content: flex-start; text-align: left; }

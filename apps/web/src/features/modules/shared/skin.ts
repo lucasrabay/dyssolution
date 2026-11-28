@@ -20,14 +20,14 @@ type AgeFields = Pick<Setup, 'ageBand' | 'age' | 'schoolYear'>
 
 /**
  * Upper case when the reader is younger than 8. When the age is unknown, a
- * school year of 1 or 2 means upper case; with neither known, the 6–9 band
- * gets upper case, because every early reader can read letra bastão while not
- * every one can read lower case yet.
+ * school year of 1 or 2 means upper case. With neither known, ordinary case:
+ * the setup offers the 6–9 band from 3º ano only (docs/decisions/0006), and a
+ * reader in 3º ano reads lower case.
  */
 export function usesUpperCase(setup: AgeFields): boolean {
   if (setup.age !== null) return setup.age < 8
   if (setup.schoolYear !== null) return setup.schoolYear <= 2
-  return setup.ageBand === '6-9'
+  return false
 }
 
 export function skinFor(setup: AgeFields): Skin {

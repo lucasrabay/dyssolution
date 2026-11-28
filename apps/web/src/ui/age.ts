@@ -5,7 +5,7 @@
 
 import { useEffect } from 'react'
 
-/** early = 6–7 (CAIXA ALTA, letra bastão), child = 8–9, teen = 10–17, adult = 18+. */
+/** early = 6–7 (CAIXA ALTA, letra bastão), child = 8–9, teen = 10–17, adult = 18+. The setup now offers the 6–9 band from 3º ano only, so `early` needs an age under 8. */
 export type AgeSkin = 'early' | 'child' | 'teen' | 'adult'
 
 /** Structural, so the design system does not depend on the assessment types. */
@@ -17,9 +17,10 @@ export interface AgeInput {
 export function ageSkin(setup: AgeInput): AgeSkin {
   if (setup.ageBand === '18+') return 'adult'
   if (setup.ageBand === '10-17') return 'teen'
-  // Without an exact age, the 6–9 band gets capitals: a 6-year-old who only
-  // reads letra bastão cannot read lower case, an older child reads both.
-  return setup.age !== null && setup.age >= 8 ? 'child' : 'early'
+  // The setup offers this band from 3º ano only (8–9 years; docs/decisions/0006),
+  // so without an exact age the reader is a child. Capitals stay for an age
+  // under 8, should one be given.
+  return setup.age !== null && setup.age < 8 ? 'early' : 'child'
 }
 
 /** Pick copy for the skin; teen falls back to adult and child to early when missing. */

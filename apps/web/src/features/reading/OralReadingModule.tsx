@@ -1,14 +1,19 @@
-// Leitura em voz alta: intro, a warm-up text, then three measured texts. With
-// the camera, each text runs in the gaze session and an optional short
-// recalibration is offered between texts; without it, the voice-only stage
-// with the identical layout. Voice is on-device voice activity only.
+// Leitura em voz alta: intro, a warm-up text, then three measured texts. A
+// measured text can span several screens of 3 to 5 lines (../texts/texts.ts);
+// its screens follow each other with no transition and are scored as one text
+// (./result.ts, mergeScreenResults). After each measured text comes its
+// question. With the camera, each screen runs in the gaze session and an
+// optional short recalibration is offered between texts; without it, the
+// voice-only stage with the identical layout. Voice is on-device voice
+// activity only.
 //
 // Result per text: reading time, WCPM, eye-voice span, time per line (see
 // ./result.ts); errors stay null (no word recognition is bundled; see
 // ./timeline.ts). The result feature takes the median of the three.
 
+import type { ReadingText } from '@dyssolution/gaze'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLang } from '../../i18n/index.tsx'
+import { fill, useLang } from '../../i18n/index.tsx'
 import { playCue, stopCue } from '../../lib/audio/cues.ts'
 import { startVad } from '../../lib/audio/vad.ts'
 import { Button, Screen } from '../../ui/components.tsx'
@@ -19,30 +24,46 @@ import { pickTexts, textTitle } from '../texts/index.ts'
 import { LiveReading, type LiveFinish, type LiveVoice } from './LiveReading.tsx'
 import { InstantReplay, PrerecordedOverlay } from './Playback.tsx'
 import type { PlayItem } from './player.ts'
-import { textResult } from './result.ts'
-import { PresentationControl, Transition, useLazyBroadcaster, useObserverOpener, useReadingShortcuts } from './shared.tsx'
+import { mergeScreenResults, textResult } from './result.ts'
+import { ComprehensionCheck, PresentationControl, Transition, useLazyBroadcaster, useObserverOpener, useReadingShortcuts } from './shared.tsx'
 import { useReadingStrings } from './strings.ts'
 import { PRIOR_SYLLABLES_PER_SECOND, buildWordMap, measuredRate, type ReadingTrace } from './timeline.ts'
 import { rememberTrace } from './traceStore.ts'
 import './reading.css'
+
+/** One screen to read: `text` 0 is the warm-up, 1 to 3 the measured texts. */
+interface ScreenItem {
+  screen: ReadingText
+  text: number
+  index: number
+  count: number
+}
 
 type Phase =
   | { k: 'intro' }
   | { k: 'mic-asking' }
   | { k: 'mic-denied' }
   | { k: 'reading'; item: number }
-  | { k: 'between'; item: number }
+  | { k: 'question'; text: number }
+  | { k: 'between'; text: number }
   | { k: 'recalibrate'; item: number }
   | { k: 'unmeasurable'; item: number; reason: string }
 
-/** Item 0 is the warm-up; 1 to 3 are the measured texts. */
-const ITEMS = 4
+/** The warm-up and the three measured texts. */
+const TEXTS = 4
 
 export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralReadingResult>) {
   const s = useReadingStrings()
   const { lang } = useLang()
   const set = useMemo(() => pickTexts(setup), [setup])
-  const items = useMemo(() => [set.warmup, ...set.oral], [set])
+  const items = useMemo<ScreenItem[]>(
+    () => [
+      { screen: set.warmup, text: 0, index: 0, count: 1 },
+      ...set.oral.flatMap((m, ti) => m.screens.map((screen, index) => ({ screen, text: ti + 1, index, count: m.screens.length }))),
+    ],
+    [set],
+  )
+  const firstItemOf = (text: number) => items.findIndex((it) => it.text === text)
   const [phase, setPhase] = useState<Phase>({ k: 'intro' })
   const [camera, setCamera] = useState(setup.sensorMode === 'camera-voz')
   const [replay, setReplay] = useState<PlayItem[] | null>(null)
@@ -53,6 +74,8 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
   const startedAt = useRef(new Date().toISOString())
   const t0 = useRef(performance.now())
   const results = useRef<ReadingTextResult[]>([])
+  /** Results of the screens read so far, by item. */
+  const screenResults = useRef<ReadingTextResult[]>([])
   const traces = useRef<ReadingTrace[]>([])
   const gazeReal = useRef(true)
   const broadcaster = useLazyBroadcaster()
@@ -71,7 +94,7 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
 
   useEffect(() => {
     if (phase.k === 'intro') void playCue('reading.oral.intro', lang)
-    if (phase.k === 'between' && phase.item < ITEMS - 1) void playCue('reading.oral.next', lang)
+    if (phase.k === 'between' && phase.text < TEXTS - 1) void playCue('reading.oral.next', lang)
   }, [phase, lang])
 
   useReadingShortcuts({ onObserver: observer.open, onPrerecorded: () => setPrerecorded(true) })
@@ -98,29 +121,53 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
   const onFinish = (item: number) => (f: LiveFinish) => {
     const v = voiceRef.current
     if (v && f.trace.voice) {
-      // The reader's own rate drives the live voice position of the next text.
+      // The reader's own rate drives the live voice position of the next screen.
       const rate = measuredRate(buildWordMap(f.trace.lines), f.trace.voice)
       if (rate !== null) v.rate = Math.min(8, Math.max(1.5, rate))
     }
     rememberTrace(f.trace)
     traces.current[item] = f.trace
-    if (item > 0) {
-      results.current[item - 1] = textResult(f)
-      if (f.trace.gaze && f.trace.gazeProvenance !== 'real') gazeReal.current = false
+    const it = items[item]
+    if (it.text === 0) {
+      setPhase({ k: 'between', text: 0 })
+      return
     }
-    setPhase({ k: 'between', item })
+    screenResults.current[item] = textResult(f)
+    if (f.trace.gaze && f.trace.gazeProvenance !== 'real') gazeReal.current = false
+    if (it.index + 1 < it.count) {
+      setPhase({ k: 'reading', item: item + 1 })
+      return
+    }
+    const first = firstItemOf(it.text)
+    const measured = set.oral[it.text - 1]
+    results.current[it.text - 1] = mergeScreenResults(measured.id, screenResults.current.slice(first, first + it.count))
+    setPhase({ k: 'question', text: it.text })
   }
 
-  const meta = (item: number) => ({
-    title: textTitle(items[item].id, lang),
-    role: item === 0 ? ('aquecimento' as const) : ('medido' as const),
-    index: Math.max(0, item - 1),
-    count: ITEMS - 1,
-  })
+  const answer = (text: number) => (correct: boolean) => {
+    const r = results.current[text - 1]
+    if (r) results.current[text - 1] = { ...r, comprehensionCorrect: correct }
+    setPhase({ k: 'between', text })
+  }
 
-  const next = (item: number) => {
-    if (item >= ITEMS - 1) finishModule()
-    else setPhase({ k: 'reading', item: item + 1 })
+  const meta = (item: number) => {
+    const it = items[item]
+    const title = textTitle(it.screen.id, lang)
+    return {
+      title: it.count > 1 ? fill(s.screenOf, { title, n: it.index + 1, m: it.count }) : title,
+      role: it.text === 0 ? ('aquecimento' as const) : ('medido' as const),
+      index: Math.max(0, it.text - 1),
+      count: TEXTS - 1,
+    }
+  }
+
+  /** Every screen of a text, for the replay. */
+  const replayOf = (text: number): PlayItem[] =>
+    items.flatMap((it, i) => (it.text === text && traces.current[i] ? [{ trace: traces.current[i], ...meta(i) }] : []))
+
+  const next = (text: number) => {
+    if (text >= TEXTS - 1) finishModule()
+    else setPhase({ k: 'reading', item: firstItemOf(text + 1) })
   }
 
   let body
@@ -163,7 +210,7 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
       body = (
         <LiveReading
           key={`${phase.item}-${camera}`}
-          text={items[phase.item]}
+          text={items[phase.item].screen}
           kind="oral"
           camera={camera}
           voice={voiceRef.current}
@@ -174,23 +221,26 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
         />
       )
       break
+    case 'question':
+      body = <ComprehensionCheck key={phase.text} question={set.oral[phase.text - 1].question} onAnswer={answer(phase.text)} />
+      break
     case 'between': {
-      const item = phase.item
-      const last = item >= ITEMS - 1
-      const trace = traces.current[item]
+      const text = phase.text
+      const last = text >= TEXTS - 1
+      const replayItems = replayOf(text)
       body = (
         <Transition
-          message={item === 0 ? s.warmupDone : last ? s.lastDone : s.betweenDone}
+          message={text === 0 ? s.warmupDone : last ? s.lastDone : s.betweenDone}
           actions={
             <>
-              <Button onClick={() => next(item)}>{s.continue}</Button>
-              {trace && (
-                <Button variant="secondary" onClick={() => setReplay([{ trace, ...meta(item) }])}>
+              <Button onClick={() => next(text)}>{s.continue}</Button>
+              {replayItems.length > 0 && (
+                <Button variant="secondary" onClick={() => setReplay(replayItems)}>
                   {s.replay}
                 </Button>
               )}
               {camera && !last && (
-                <Button variant="ghost" onClick={() => setPhase({ k: 'recalibrate', item: item + 1 })}>
+                <Button variant="ghost" onClick={() => setPhase({ k: 'recalibrate', item: firstItemOf(text + 1) })}>
                   {s.recalibrate}
                 </Button>
               )}
