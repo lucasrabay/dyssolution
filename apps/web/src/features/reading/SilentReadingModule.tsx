@@ -1,8 +1,8 @@
 // Leitura silenciosa: one text read with the eyes only, in the gaze session.
 // The text can span several screens of 3 to 5 lines (../texts/texts.ts),
 // read one after the other and scored as one text (./result.ts), followed by
-// its question. Line-level measures only; assignableLinePct from the
-// unassigned fixations (./result.ts).
+// its question. Line-level measures only; assignableLinePct is the share of
+// lines the gaze put a time on, counted over the screens (./result.ts).
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fill, useLang } from '../../i18n/index.tsx'
@@ -74,13 +74,15 @@ export function SilentReadingModule({ setup, onDone, onSkip }: ModuleProps<Silen
       setPhase({ k: 'reading', screen: screen + 1 })
       return
     }
-    const r = mergeScreenResults(text.id, parts.current.slice(0, count))
+    const screens = parts.current.slice(0, count)
+    const r = mergeScreenResults(text.id, screens)
     const result: SilentReadingResult = {
       provenance: allReal.current ? 'real' : 'simulado',
       startedAt: startedAt.iso,
       durationMs: Math.round(performance.now() - startedAt.t),
       text: r,
-      assignableLinePct: assignableLinePct(r.session, r.lineCount),
+      // Counted over the screens: one screen off by a line change voids the joined text's gaze, not the other screens' lines.
+      assignableLinePct: assignableLinePct(screens),
     }
     setPhase({ k: text.question ? 'question' : 'done', result })
   }
