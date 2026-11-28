@@ -36,7 +36,7 @@ export const CLAIMS: Strings<ClaimKey> = {
     causesSub:
       'Isto não é um diagnóstico. Dificuldades como essa podem ter várias causas (dislexia, visão, atenção, linguagem ou falta de oportunidade de aprender), e só um profissional pode diferenciá-las.',
     recommendation: 'Recomendamos uma avaliação com fonoaudiólogo ou psicólogo. Converse também com a escola.',
-    noneHeadline: 'Não encontramos indicadores nesta sessão.',
+    noneHeadline: 'Esta leitura não apresentou indicadores associados à dislexia.',
     noneSub: 'Se a leitura continuar preocupando, procure a escola ou um profissional.',
     unmeasurableHeadline: 'Não foi possível medir esta leitura.',
     retry: 'Refazer',
@@ -55,7 +55,7 @@ export const CLAIMS: Strings<ClaimKey> = {
     causesSub:
       'This is not a diagnosis. Difficulties like these can have several causes (dyslexia, vision, attention, language, or lack of opportunity to learn), and only a professional can tell them apart.',
     recommendation: 'We recommend an assessment with a speech-language therapist or a psychologist. Talk to the school as well.',
-    noneHeadline: 'We found no indicators in this session.',
+    noneHeadline: 'This reading showed no indicators associated with dyslexia.',
     noneSub: 'If reading keeps worrying you, talk to the school or a professional.',
     unmeasurableHeadline: 'This reading could not be measured.',
     retry: 'Try again',
