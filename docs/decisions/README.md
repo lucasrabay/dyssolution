@@ -36,3 +36,4 @@ What gets easier, what gets harder, and what would make us revisit it.
 | [0006](0006-three-age-bands.md) | Three age bands, each with its own texts and its own yardstick (proposed) |
 | [0007](0007-dyslexia-screening-prototype.md) | Present the product as a dyslexia screening prototype, settling the claims conflict (proposed) |
 | [0008](0008-save-session-data-to-a-file.md) | Save each session's data to a file on the computer, while developing (proposed) |
+| [0009](0009-recorded-narration.md) | The spoken instructions are recorded by a team member (proposed) |
