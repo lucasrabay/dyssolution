@@ -6,6 +6,7 @@ Owned by the core pair.
 |---|---|
 | `findings/` | One file per answered research question, named after its ID: `A1-signal-at-webcam-quality.md`. Copy `TEMPLATE.md`. |
 | `answers-2026-11-28.md` | The team's literature answers to A1–G5, in Portuguese. Source for the files in `findings/`; not a finding itself. |
+| `sources/` | Seven literature dossiers (279 cited sources, each opened and tagged). Start with `sources/README.md`: the key studies, what they change, and corrections to `evidence.md`. |
 | `notebooks/` | Python analysis of exported sessions. |
 | `sessions/` | Exported recordings of real people. **Ignored by git**: share them outside the repository. |
 

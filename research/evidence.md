@@ -2,6 +2,8 @@
 
 Distilled from the research dossiers (27/11/2026). Tags: [TC] full text read, [R] abstract/official page, [S] secondary — confirm before citing. Source dossiers live in `research/sources/`. Literature only: none of this is a finding until it has a file in `research/findings/`.
 
+> **Checked 28/11/2026:** 25 of the numbers below are wrong, overstated or unsourced. Before quoting any of them, see the corrections table in [`sources/README.md`](sources/README.md#corrections-to-researchevidencemd).
+
 ## Problem size (Brazil)
 
 - Prevalence: **7,5%** reading impairment (Fortes et al. 2016, 1.618 students, 4 regions) and **7,10%** world meta-analysis (Yang et al. 2022, *Brain Sci*). Portugal 5,4% (Vale 2011).

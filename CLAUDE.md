@@ -33,7 +33,7 @@ The open work is in the GitHub issues, labelled `core`, `product`, `research` an
 
 ## What the literature says (for core work)
 
-Numbers and sources: `research/evidence.md` (from an 88-round literature review; literature only until a file in `research/findings/` says what it changes).
+Numbers and sources: `research/evidence.md` (from an 88-round literature review) and the checked dossiers in `research/sources/` (start with its `README.md`, which also lists corrections to `evidence.md`). Literature only until a file in `research/findings/` says what it changes.
 
 - Plan for 15–22 samples/s and 2–4° error, vertical worse than horizontal. Report quality as accuracy and precision in degrees, never "% samples received" (a webcam keeps emitting without eyes).
 - Measures that survive webcam quality: total reading time, time per line, fixation count, mean fixation duration. Do not build on saccade amplitude, first-fixation duration, per-word measures or fine regressions.

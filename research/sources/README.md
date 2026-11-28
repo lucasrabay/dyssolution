@@ -1,6 +1,6 @@
 # Literature dossiers
 
-Searched 28/11/2026. About 260 entries in seven dossiers. Every source was opened before it was cited and is tagged [TC] (full text read), [R] (abstract or official page only), [G] (grey literature) or [N] (news). All 165 DOIs resolve, and each one matches the authors it is cited under (checked against Crossref and DataCite). Anything that could not be opened is listed in each dossier under "Could not verify".
+Searched 28/11/2026. 279 cited sources in seven dossiers, about 110 read in full. Every source was opened before it was cited and is tagged [TC] (full text read), [R] (abstract or official page only), [G] (grey literature) or [N] (news). All 165 DOIs resolve, and each one matches the authors it is cited under (checked against Crossref and DataCite). Anything that could not be opened is listed in each dossier under "Could not verify".
 
 This is literature only. None of it is a finding until a file in `research/findings/` says what it changes.
 
