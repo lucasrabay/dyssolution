@@ -37,6 +37,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T07](#t07--narration-studio) | 11-28 | automated | Record → save → import one line | Pass |
 | [T08](#t08--team-members-first-impressions) | 11-28 | manual, team member | First impressions while building | 5 changes made |
 | [T09](#t09--human-narration-recorded-and-played-in-the-flow) | 11-28 | manual + automated | Team member records the 3 instructions | Pass: all 3 recorded, played in the flow |
+| [T10](#t10--session-data-file-lucas) | 11-28 | automated | Session data file saved at the result | Pass; no real session end to end yet |
 
 ---
 
@@ -67,7 +68,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 - **Date / build:** 2026-11-28 · main before #28
 - **Kind:** automated (Chrome on macOS, the voice list)
 - **Outcome:** the first Brazilian Portuguese voice Chrome lists on a Mac is "Eddy (Portuguese (Brazil))", an Apple novelty voice. The app used it, and a team member found it "creepy".
-- **Problems:** fixed in #28 (`pickVoice`: no novelty voices, natural ones first, Luciana here). Luciana still sounds synthetic: the team member did not like it either. → human narration, #31 (decision 0008)
+- **Problems:** fixed in #28 (`pickVoice`: no novelty voices, natural ones first, Luciana here). Luciana still sounds synthetic: the team member did not like it either. → human narration, #31 (decision 0009)
 
 ### T04 · Camera-only mode (Vitor)
 - **Date / build:** 2026-11-28 · PR #26 (reported by the author)
@@ -145,6 +146,21 @@ Every test of the app goes here: automated runs, simulated readers, and people t
   - **In the app:** the intro fetched `/audio/pt/reading.oral.intro.mp3` instead of the synthetic voice, with no errors.
 - **Problems:** none in the files. A person still needs to listen to the voice in a real session.
 
+### T10 · Session data file (Lucas)
+- **Date / build:** 2026-11-28 · PR #33 (reported by the author; CI rerun on merge)
+- **Kind:** automated (unit tests, Playwright on the production build)
+- **What we did:**
+  - **Production build, `?save=1`:** loaded the demo record, received the download and read the JSON;
+  - **Deployed build without the flag:** checked it neither saves nor offers the file.
+- **Outcome:** 537 unit tests and e2e pass. The file holds the assessment record, the session record, the commit and the device. No video, audio, raw gaze or name.
+- **Problems:**
+  - not yet checked with a real session end to end;
+  - the screen size is assumed (30 cm), so degrees are wrong on an external monitor;
+  - a second session in the same tab makes the browser ask before downloading again.
+
+  → open
+- **From now on:** every real session under `npm run dev` leaves a `dyssolution-sessao-….json`. Put it in `research/sessions/` (outside git), and add a line here.
+
 ---
 
 ## Open problems
@@ -158,6 +174,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | T04 | Camera-only measures one silent text, not three | Read the oral texts silently in that mode |
 | T02 | Questions and the hand-off screen need a click | Number the answers (keys 1–3)? |
 | — | No test with a real reader yet | Team members first; children only after CEP approval |
+| T10 | Session file not yet tried on a real session; screen size assumed | First team-member session: check the file, write the monitor size in `note` |
 
 ## Fixed
 
