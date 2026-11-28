@@ -59,6 +59,8 @@ The product side hands the session a request, the texts to read and how, and get
 
 `SessionRequest` and `SessionRecord` are defined in [packages/gaze/src/contract.ts](packages/gaze/src/contract.ts). Core owns everything behind that component; product owns everything around it. The component, with the camera check and the calibration before it, is in `apps/web/src/features/session/`. A screen that needs its own chrome around each reading mounts `TextReading`, the per-text half, and gets the contract's `ReadingRecord` for each.
 
+`?short=1` runs a short session for trying the app out: the warm-up, one text aloud and one silent, each cut to its first three screens (7 screens at most, against 12 for a child and 36 for an adult). It shows whether the measuring works on a computer; it is not a result, and the result screen, the report and the data file say so.
+
 `?sim=1` runs the whole flow on simulated gaze, with no camera. After `npm run dev`, the session on its own is at http://localhost:5273/?check=1&session=1 (it prints the record it returns), and the estimators on their own at http://localhost:5273/?check=1. `sampleSessionRecord(request)` from `@dyssolution/gaze/testing` returns a record without any of it, for tests.
 
 The web app talks to the server only through `/api`, on its own address. Nothing else leaves the browser, and video never does. See [docs/privacy.md](docs/privacy.md).
