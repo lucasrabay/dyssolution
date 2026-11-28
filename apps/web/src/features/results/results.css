@@ -12,6 +12,7 @@
 .rs-link:focus-visible, .rs-badge:focus-visible, .rs-privacy-json:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
 
 /* Header */
+.rs-brandbar { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding-bottom: var(--space-3); border-bottom: 1px solid var(--color-line); }
 .rs-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
 .rs-title { margin: 0 0 var(--space-1); font-size: 1.75rem; }
 .rs-meta { margin: 0; color: var(--color-muted); font-size: 0.9375rem; display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
@@ -196,19 +197,11 @@
 
 /* Participant end */
 .rs-end { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: var(--space-3); padding: var(--space-6) var(--space-4); }
-.rs-end-art { width: min(14rem, 50vw); height: auto; }
-.rs-end-disc { fill: var(--color-accent-soft); }
-.rs-end-shape { fill: var(--color-accent); }
-.rs-end-spark { fill: var(--color-level-elevated); opacity: 0.55; animation: rs-spark 900ms var(--ease) both; }
-.rs-end-star { transform-origin: 50px 50px; animation: rs-pop 700ms var(--ease) both; }
+.rs-end-check { margin-bottom: var(--space-2); }
 .rs-end-title { margin: 0; font-size: clamp(2rem, 5vw, 3rem); }
 .rs-end-lead { margin: 0; font-size: 1.25rem; max-width: 32rem; }
 .rs-end-call { margin: 0; color: var(--color-muted); font-size: 1.125rem; }
-@keyframes rs-pop { from { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.06); opacity: 1; } to { transform: scale(1); } }
-@keyframes rs-spark { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 0.55; } }
-@media (prefers-reduced-motion: reduce) {
-  .rs-end-spark, .rs-end-star { animation: none; }
-}
+.rs-end-hold { margin: 0; color: var(--color-muted); font-size: 0.875rem; }
 
 /* ---------- Clean result screen (decision 0007; details live in the PDF) ---------- */
 .rs-clean { max-width: 44rem; margin: 0 auto; padding: var(--space-6) var(--space-4); display: flex; flex-direction: column; gap: var(--space-5); }

@@ -557,6 +557,7 @@ const endPt = {
   lead: 'Você leu, ouviu e respondeu tudo. Muito obrigado!',
   callAdult: 'Agora chame o adulto que está com você.',
   adultButton: 'Sou o adulto: continuar',
+  adultHold: 'Adulto: segure o botão por um segundo.',
 }
 export const useEndStrings = defineStrings('results.end', {
   pt: endPt,
@@ -565,6 +566,7 @@ export const useEndStrings = defineStrings('results.end', {
     lead: 'You read, listened and answered everything. Thank you!',
     callAdult: 'Now call the adult who is with you.',
     adultButton: 'I am the adult: continue',
+    adultHold: 'Adult: hold the button down for a second.',
   } satisfies Record<keyof typeof endPt, string>,
 })
 

@@ -58,7 +58,6 @@ export function reportContent(record: AssessmentRecord, scored: Scored, t: Resul
     blocks.push({ kind: 'para', text: t.retryTips })
   } else if (o.kind === 'none') {
     blocks.push({ kind: 'para', text: c.noneHeadline, tone: 'lead' })
-    blocks.push({ kind: 'para', text: c.noneSub })
     blocks.push({ kind: 'para', text: fill(t.rpIndicatorsLead, { n: measured.length, found: 0 }), tone: 'muted' })
   } else {
     blocks.push({ kind: 'para', text: c.indicatorsHeadline, tone: 'lead' })

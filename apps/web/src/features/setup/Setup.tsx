@@ -14,7 +14,7 @@ import './setup.css'
 const useS = defineStrings('setup', {
   pt: {
     title: 'Nova avaliação',
-    lead: 'Configure antes de entregar o aparelho à pessoa avaliada. Leva cerca de 10 minutos.',
+    lead: 'Configure antes de entregar o aparelho à pessoa avaliada. O tempo estimado aparece ao lado.',
     context: 'Onde',
     clinica: 'Clínica',
     clinicaHint: 'Linguagem profissional e encaminhamento sugerido',
@@ -76,7 +76,7 @@ const useS = defineStrings('setup', {
   },
   en: {
     title: 'New assessment',
-    lead: 'Set up before handing the device to the person being assessed. It takes about 10 minutes.',
+    lead: 'Set up before handing the device to the person being assessed. The estimated time is shown alongside.',
     context: 'Where',
     clinica: 'Clinic',
     clinicaHint: 'Professional wording and a suggested referral',

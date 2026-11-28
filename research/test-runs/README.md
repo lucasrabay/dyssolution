@@ -43,6 +43,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T13](#t13--new-logo-in-the-app-favicon-and-pdf) | 11-28 | automated | New D mark in app, favicon, PDF | Pass, all 4 directions |
 | [T14](#t14--keep-still-and-glasses-notes-vitor) | 11-28 | automated | Keep-still and glasses notes on the camera check | Pass |
 
+| [T16](#t16--sober-clinical-ui-changes) | 11-28 | automated | Review items 2–13 implemented, flow re-walked | Pass; awaiting team test |
 ---
 
 ### T01 · Result screen and PDF report (demo records)
@@ -197,6 +198,17 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 - **Kind:** automated (headless Chrome, fake camera and microphone)
 - **Outcome:** both notes show on the camera check, real and `?sim=1`, only when the camera is used. `npm run check` 540 tests; CI check and e2e pass.
 - **Problems:** none found. Still to see with a real reader: whether "fique parado" holds through a whole session, and how often readers take their glasses off.
+
+### T16 · Sober, clinical UI changes
+- **Date / build:** 2026-11-28 · branch `product/sober-clinical-ui`
+- **Kind:** automated (headless Chrome, `?sim=1`, 1440×900 and 1280×800), then the team tests by hand
+- **What we did:** re-walked the whole flow after the `docs/ux/usability-review.md` items 2–13 (item 1, the screen size, left out on purpose). Answers were given with the 2 key; the result was opened by holding the button; the operator tools were opened on the calibration and intro screens.
+- **Outcome:**
+  - **Checks:** 142 s, no page errors; `npm run check` 550 tests; `npm run e2e` 4 passed.
+  - **Operator controls:** behind "Para quem aplica" on every participant screen.
+  - **Progress:** "Etapa n de 4" shows between tasks and is hidden over the reading text and the dots.
+  - **Hand-off:** the result opens only after a one-second hold.
+- **Problems:** none in the run; the team's hand test is still to come.
 
 ---
 

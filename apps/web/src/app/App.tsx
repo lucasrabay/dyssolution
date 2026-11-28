@@ -12,7 +12,8 @@ import { DEMO_RECORD, PrivacyBadge } from '../features/results/index.ts'
 import { releaseGaze } from '../features/session/index.ts'
 import { useAgeSkin } from '../ui/age.ts'
 import { useBrandSwitcher } from '../ui/brands/index.tsx'
-import { FlowProvider, SURFACE, useFlow } from './flow.tsx'
+import { ProgressSteps } from '../ui/components.tsx'
+import { FlowProvider, STEP_ORDER, SURFACE, stepRuns, useFlow } from './flow.tsx'
 import { renderStep } from './steps.tsx'
 
 function useHash(): string {
@@ -63,8 +64,18 @@ function Assessment() {
   }, [])
 
   const operator = SURFACE[step] === 'operator'
+  // Where the reader is in the session, on participant screens between tasks
+  // (hidden over the reading text and the calibration dots by CSS).
+  const mode = flow.state.record?.setup.sensorMode
+  const tasks = mode ? STEP_ORDER.filter((s) => SURFACE[s] === 'participant' && s !== 'participantEnd' && stepRuns(s, mode)) : []
+  const at = tasks.indexOf(step)
   return (
     <div className="app" data-surface={SURFACE[step]} data-step={step}>
+      {at >= 0 && (
+        <div className="app-progress">
+          <ProgressSteps total={tasks.length} current={at} showCount />
+        </div>
+      )}
       <main className="app-main">{renderStep(step, flow)}</main>
       <footer className="app-footer">
         <PrivacyBadge />

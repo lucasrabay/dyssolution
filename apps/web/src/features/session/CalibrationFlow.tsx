@@ -38,7 +38,7 @@ import {
 } from '@dyssolution/gaze/browser'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fill } from '../../i18n/index.tsx'
-import { Button } from '../../ui/components.tsx'
+import { Button, OperatorTools } from '../../ui/components.tsx'
 import {
   chooseEstimator,
   contractEstimator,
@@ -277,7 +277,20 @@ function RealCalibration({ probe, onDone, onFallback }: CalibrationFlowProps) {
   return (
     <div className="sess-cal-stage sess-cal-stage--result">
       <div className="sess-cal-card sess-cal-card--wide">
-        <h1 className="sess-cal-title">{s.calResultTitle}</h1>
+        {/* The reader sees a plain verdict; the degrees are for the adult (docs/ux/usability-review.md, item 12). */}
+        <h1 className="sess-cal-title">{o.passed ? s.calReadyTitle : s.calRetryTitle}</h1>
+        <p className={`sess-cal-verdict ${o.passed ? 'is-ok' : 'is-bad'}`} role="status">{o.passed ? s.calPassed : failText}</p>
+        <div className="sess-cal-actions">
+          {o.passed ? (
+            <Button onClick={() => accept(o)} autoFocus>{s.calContinue}</Button>
+          ) : (
+            <>
+              <Button onClick={() => void run(attempts + 1)} autoFocus>{s.calRedo}</Button>
+              <Button variant="secondary" onClick={onFallback}>{s.useVoiceOnly}</Button>
+            </>
+          )}
+        </div>
+        <OperatorTools>
         <p className="sess-cal-lead">{s.calResultLead}</p>
         <dl className="sess-metrics">
           <div><dt>{s.calAccuracy}</dt><dd className="sess-metric-big">{deg(o.accuracyDeg)}</dd></div>
@@ -294,23 +307,11 @@ function RealCalibration({ probe, onDone, onFallback }: CalibrationFlowProps) {
           )}
         </dl>
         {simForced() && <p className="sess-cal-foot" role="note">{s.calSimulatedResult}</p>}
-        <p className={`sess-cal-verdict ${o.passed ? 'is-ok' : 'is-bad'}`} role="status">{o.passed ? s.calPassed : failText}</p>
         <p className="sess-cal-foot">
           {fill(SCREEN_NOTE[screenWidthInUse().source](s), { screen: Math.round(o.geometry.screenWidthCm), dist: Math.round(o.geometry.distanceCm) })}
         </p>
-        <div className="sess-cal-actions">
-          {o.passed ? (
-            <>
-              <Button onClick={() => accept(o)} autoFocus>{s.calContinue}</Button>
-              <Button variant="secondary" onClick={() => void run(attempts + 1)}>{s.calRedo}</Button>
-            </>
-          ) : (
-            <>
-              <Button onClick={() => void run(attempts + 1)} autoFocus>{s.calRedo}</Button>
-              <Button variant="secondary" onClick={onFallback}>{s.useVoiceOnly}</Button>
-            </>
-          )}
-        </div>
+        {o.passed && <Button variant="secondary" onClick={() => void run(attempts + 1)}>{s.calRedo}</Button>}
+        </OperatorTools>
       </div>
     </div>
   )

@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fill, useLang } from '../../i18n/index.tsx'
 import { useClaims } from '../../i18n/claims.ts'
-import { Button, SimulatedTag } from '../../ui/components.tsx'
+import { Button, SimulatedTag, BrandMark } from '../../ui/components.tsx'
 import type { AssessmentRecord } from '../assessment/types.ts'
 import { lastSessionRecord } from '../session/index.ts'
 import { DEMO_RECORD, DEMO_RECORD_INCONCLUSIVE, DEMO_RECORD_LOW } from './demo.ts'
@@ -123,6 +123,13 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
 
   return (
     <div className="rs-root rs-clean" data-enter="off">
+      {/* The same header as the PDF report: mark and name, then what this is (docs/ux/usability-review.md, item 8). */}
+      <div className="rs-brandbar">
+        <BrandMark size={28} />
+        <Button variant="ghost" className="rs-lang" onClick={() => setLang(lang === 'pt' ? 'en' : 'pt')} lang={lang === 'pt' ? 'en' : 'pt'}>
+          {t.langToggle}
+        </Button>
+      </div>
       <header className="rs-head">
         <div>
           <p className="rs-kicker">{c.productKind}</p>
@@ -136,9 +143,6 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
             </p>
           )}
         </div>
-        <Button variant="ghost" className="rs-lang" onClick={() => setLang(lang === 'pt' ? 'en' : 'pt')} lang={lang === 'pt' ? 'en' : 'pt'}>
-          {t.langToggle}
-        </Button>
       </header>
 
       <section className={`rs-outcome is-${outcome.kind}`} aria-live="polite">
@@ -179,7 +183,6 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
         {outcome.kind === 'none' && (
           <>
             <p className="rs-outcome-head">{c.noneHeadline}</p>
-            <p className="rs-outcome-sub">{c.noneSub}</p>
           </>
         )}
 

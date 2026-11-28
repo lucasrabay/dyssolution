@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { fill, useLang } from '../../i18n/index.tsx'
 import { playCue, stopCue } from '../../lib/audio/cues.ts'
 import { startVad } from '../../lib/audio/vad.ts'
-import { Button, Screen } from '../../ui/components.tsx'
+import { Button, Screen, OperatorTools } from '../../ui/components.tsx'
 import type { OralReadingResult, Provenance, ReadingTextResult } from '../assessment/types.ts'
 import { usesCamera } from '../assessment/sensors.ts'
 import type { ModuleProps } from '../modules/types.ts'
@@ -176,6 +176,7 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
     case 'intro':
     case 'mic-asking':
       body = (
+        <>
         <Screen
           title={s.oralTitle}
           lead={s.oralLead}
@@ -184,13 +185,16 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
               <Button onClick={() => void begin()} disabled={phase.k === 'mic-asking'} autoFocus>
                 {s.startWarmup}
               </Button>
-              <Button variant="ghost" onClick={() => onSkip('operator')}>{s.skipModule}</Button>
             </>
           }
         >
           {phase.k === 'mic-asking' && <p className="rd-note" role="status">{s.micAsking}</p>}
-          <PresentationControl onOpen={observer.open} blocked={observer.blocked} />
         </Screen>
+        <OperatorTools>
+          <PresentationControl onOpen={observer.open} blocked={observer.blocked} />
+          <Button variant="ghost" onClick={() => onSkip('operator')}>{s.skipModule}</Button>
+        </OperatorTools>
+        </>
       )
       break
     case 'mic-denied':
@@ -232,9 +236,10 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
       body = (
         <Transition
           message={text === 0 ? s.warmupDone : last ? s.lastDone : s.betweenDone}
-          actions={
+          actions={<Button onClick={() => next(text)}>{s.continue}</Button>}
+          tools={
+            replayItems.length === 0 && !(camera && !last) ? undefined : (
             <>
-              <Button onClick={() => next(text)}>{s.continue}</Button>
               {replayItems.length > 0 && (
                 <Button variant="secondary" onClick={() => setReplay(replayItems)}>
                   {s.replay}
@@ -246,6 +251,7 @@ export function OralReadingModule({ setup, onDone, onSkip }: ModuleProps<OralRea
                 </Button>
               )}
             </>
+            )
           }
         />
       )
