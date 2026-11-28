@@ -3,9 +3,10 @@
 // so the code ported from dysdetect can be checked in a browser, and by the
 // end-to-end test, before the session screens exist.
 //
-// It is not part of the product: <ReadingSession> replaces it. The short
-// calibration here only proves that calibration frames reach the estimators;
-// the real one (13 dots, then validation) comes with the session screens.
+// It is not part of the product. The short calibration here only proves that
+// calibration frames reach the estimators; the real one (13 dots, then
+// validation and the dot check) is CalibrationFlow. With `&session=1` the
+// page shows the whole session instead: see SessionCheck.tsx.
 
 import {
   attachStream,
@@ -26,6 +27,7 @@ import type { Point } from '@dyssolution/gaze'
 import { useEffect, useRef, useState } from 'react'
 import './estimatorCheck.css'
 import './providers.ts'
+import { SessionCheck } from './SessionCheck.tsx'
 
 /** Dot timings of the prototype's calibration. Only the end of each dot counts, after the eye has landed. */
 const DOT_MS = TEST_MODE ? 650 : 2000
@@ -64,7 +66,13 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
 }
 
-export default function EstimatorCheck() {
+/** `?check=1` opens the estimators on their own; `?check=1&session=1` the session and its record. */
+export default function Check() {
+  const session = new URLSearchParams(window.location.search).get('session') === '1'
+  return session ? <SessionCheck /> : <EstimatorCheck />
+}
+
+function EstimatorCheck() {
   const video = useRef<HTMLVideoElement>(null)
   const stream = useRef<MediaStream | null>(null)
   const providers = useRef<AppGazeProvider[]>([])
