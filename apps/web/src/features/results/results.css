@@ -228,6 +228,10 @@
 .rs-pdf p { margin: var(--space-1) 0 0; font-size: 0.9375rem; }
 .rs-pdf .btn { flex-shrink: 0; }
 .rs-error { color: var(--color-level-elevated); font-weight: 600; }
+/* The session's data file (development only): quieter than the report. */
+.rs-data { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding: 0 var(--space-4); }
+.rs-data p { margin: 0; font-size: 0.875rem; overflow-wrap: anywhere; }
+.rs-data .btn { flex-shrink: 0; }
 @media (max-width: 640px) {
-  .rs-pdf { flex-direction: column; align-items: stretch; }
+  .rs-pdf, .rs-data { flex-direction: column; align-items: stretch; }
 }

@@ -16,6 +16,7 @@ apps/web/public/vendor
 research/sessions/
 dysdetect-*.zip
 dyssolution-*.zip
+dyssolution-sessao-*.json
 
 # Test output
 test-results

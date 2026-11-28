@@ -1,6 +1,6 @@
 # Recording the narration
 
-The app speaks three short instructions during the readings. Decision 0008 says they are recorded by a team member, an adult who agrees to it.
+The app speaks three short instructions during the readings. Decision 0009 says they are recorded by a team member, an adult who agrees to it.
 
 ## What to read
 
