@@ -77,24 +77,30 @@ describe('readingRecord', () => {
     expect(r.gaze.status).toBe('measured')
   })
 
-  it('gives a screen that continues a text more time for the eyes to arrive', () => {
-    // No dot before this screen: the eyes are still at the end of the screen
-    // before (far right) and reach the first word 0.8 s after the text appears.
-    const rng = mulberry32(5)
-    const plan = planReadingScanpath(LAYOUT, rng, { t0: START + 800, fixationMs: [200, 320], saccadeMs: 30, returnSweepMs: 50, regressionProb: 0.1 })
-    const arriving = Array.from({ length: 23 }, (_, i) => ({ t: START + 10 + i * 33, x: 650, y: 350 }))
+  /** No dot before the screen: the eyes rest at the end of the screen before (far right), then reach the first word. */
+  function continuedScreen(arriveMs: number, fixationMs: [number, number], seed: number) {
+    const rng = mulberry32(seed)
+    const plan = planReadingScanpath(LAYOUT, rng, { t0: START + arriveMs, fixationMs, saccadeMs: 30, returnSweepMs: 50, regressionProb: 0.1 })
+    const arriving = Array.from({ length: Math.floor((arriveMs - 10) / 33) }, (_, i) => ({ t: START + 10 + i * 33, x: 650, y: 350 }))
     const samples = [...arriving, ...sampleScanpath(plan.fixations, rng, { hz: 30, noisePx: 6, timeJitterMs: 2 })]
     const endT = plan.fixations[plan.fixations.length - 1].tEnd + 300
     const gaze: RecordedGaze = { samples, layout: LAYOUT, geometry: G, accuracyDeg: 1.9, checkPassed: true }
+    return readingRecord({ text: TEXT, mode: 'silent', startT: START, endT, gaze })
+  }
 
-    // Held to the grace of a reading that starts on the first word, the arrival counts as a line change.
-    const strict = readingRecord({ text: TEXT, mode: 'silent', startT: START, endT, gaze })
-    expect(strict.gazeQuality.lineChangesDetected).toBe(4)
-    expect(strict.gaze).toEqual({ status: 'not-measurable', reasons: ['line-count-mismatch'] })
+  it('measures a screen that continues a text when the eyes arrive late from the screen before', () => {
+    const r = continuedScreen(800, [200, 320], 5)
+    expect(r.gazeQuality.lineChangesDetected).toBe(3)
+    expect(r.gaze.status).toBe('measured')
+  })
 
-    const continued = readingRecord({ text: TEXT, mode: 'silent', startT: START, endT, gaze: { ...gaze, startGraceMs: 1000 } })
-    expect(continued.gazeQuality.lineChangesDetected).toBe(3)
-    expect(continued.gaze.status).toBe('measured')
+  it('measures a screen that continues a text read fast, its first line done within a second', () => {
+    // An adult reading in silence: 130-220 ms a word.
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const r = continuedScreen(250, [130, 220], seed)
+      expect(r.gazeQuality.lineChangesDetected, `seed ${seed}`).toBe(3)
+      expect(r.gaze.status, `seed ${seed}`).toBe('measured')
+    }
   })
 
   describe('aloud', () => {

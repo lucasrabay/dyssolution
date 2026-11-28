@@ -28,6 +28,17 @@ export interface SweepParams {
   startGraceMs: number
 }
 
+/**
+ * The first line change has to come after the gaze has moved right, along
+ * line 1, by at least this share of `minDropPx`. Before that, a large leftward
+ * movement is the eyes arriving at the first word, however late: on a screen
+ * that continues a text there is no start dot, and the eyes come from the end
+ * of the screen before. A time limit cannot tell the two apart: one long
+ * enough for a slow arrival (1 s) threw away a fast reader's first line
+ * change, and voided 72% of an adult's silent screens.
+ */
+export const FIRST_SWEEP_PROGRESS = 0.5
+
 export interface ReturnSweep {
   /** Start of the leftward movement: the gaze is at its rightmost. */
   tStart: number
@@ -65,6 +76,10 @@ export function detectReturnSweeps(points: readonly { t: number; x: number }[], 
   const elapsed = new Array<number>(n).fill(0)
   for (let i = 1; i < n; i++) elapsed[i] = elapsed[i - 1] + Math.min(points[i].t - points[i - 1].t, GAP_CAP_MS)
 
+  // Leftmost x up to each sample: how far right the gaze has come since.
+  const lowest = new Array<number>(n)
+  for (let k = 0; k < n; k++) lowest[k] = k === 0 ? x[0] : Math.min(lowest[k - 1], x[k])
+
   const sweeps: ReturnSweep[] = []
   let i = 0
   while (i < n) {
@@ -83,7 +98,8 @@ export function detectReturnSweeps(points: readonly { t: number; x: number }[], 
     const last = sweeps[sweeps.length - 1]
     const tStart = points[high].t
     const settled = tStart - points[0].t >= params.startGraceMs
-    if (settled && (!last || tStart - last.tStart >= params.minIntervalMs)) {
+    const reading = last !== undefined || x[high] - lowest[high] >= FIRST_SWEEP_PROGRESS * params.minDropPx
+    if (settled && reading && (!last || tStart - last.tStart >= params.minIntervalMs)) {
       sweeps.push({ tStart, tEnd: points[low].t, dropPx: x[high] - x[low] })
     }
     i = low + 1

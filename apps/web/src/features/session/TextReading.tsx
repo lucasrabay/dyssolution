@@ -35,13 +35,6 @@ const START_MARKER_MS = 1200
 /** The simulated eye lands 110 ms after the dot appears, so it can be shorter. */
 const SIM_START_MARKER_MS = 300
 /**
- * Without the dot (a screen that continues a text), the eyes come from the end
- * of the screen before: a large movement to the left that is not a line
- * change. It can start later than the usual start grace allows for, so those
- * readings get a longer one. No line is finished within a second.
- */
-const CONTINUED_START_GRACE_MS = 1000
-/**
  * Enter does nothing for this long after the text appears. A continued screen
  * follows the one before it at once, so a second press of the same Enter would
  * end it unread and record a reading of a fraction of a second. Nobody reads
@@ -61,13 +54,17 @@ interface Run {
   recorded: boolean
 }
 
-function onlineCounter(layout: TextLayout, startGraceMs?: number): OnlineSweepCounter {
+// Without the dot (a screen that continues a text), the eyes come from the end
+// of the screen before: a large movement to the left that is not a line change.
+// The sweep counters leave it out themselves: a first line change only counts
+// once the gaze has moved right along line 1 (FIRST_SWEEP_PROGRESS).
+function onlineCounter(layout: TextLayout): OnlineSweepCounter {
   const s = DEFAULT_PIPELINE.sweep
   return new OnlineSweepCounter({
     minDropPx: s.minDropFraction * (typicalLineWidthPx(layout.lines) ?? 0),
     windowMs: s.windowMs,
     minIntervalMs: s.minIntervalMs,
-    startGraceMs: startGraceMs ?? s.startGraceMs,
+    startGraceMs: s.startGraceMs,
     lineCount: layout.lines.length,
     oneEuro: DEFAULT_PIPELINE.oneEuro,
   })
@@ -113,7 +110,7 @@ export function TextReading({ text, mode, voice = null, fontPx = READING_FONT_PX
       }
       addEventListener('resize', onMove)
       addEventListener('scroll', onMove, true)
-      const counter = onlineCounter(layout, props.current.startMarker ? undefined : CONTINUED_START_GRACE_MS)
+      const counter = onlineCounter(layout)
 
       // `?sim=1`: the simulated estimator follows a planned reader over the real text.
       let simFrame = 0
@@ -199,7 +196,6 @@ export function TextReading({ text, mode, voice = null, fontPx = READING_FONT_PX
             geometry: cal?.geometry ?? sessionGeometry(),
             accuracyDeg: cal?.accuracyDeg ?? null,
             checkPassed: currentCheck().passed,
-            startGraceMs: p.startMarker ? undefined : CONTINUED_START_GRACE_MS,
           }
         : null,
       voice: p.voice,

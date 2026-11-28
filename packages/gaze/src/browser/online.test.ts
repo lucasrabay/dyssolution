@@ -19,6 +19,20 @@ function counter(lineCount = LAYOUT.lines.length) {
 }
 
 describe('OnlineSweepCounter', () => {
+  it('does not count the eyes arriving late from the screen before, and counts a fast first line change', () => {
+    const c = counter(3)
+    // Resting at the right end of the screen before for 1.2 s, then to the first word.
+    const xs: [number, number][] = []
+    for (let t = 0; t < 1200; t += 33) xs.push([t, 950])
+    // Three lines of 0.8 s each, from x = 200 to 950.
+    for (let line = 0; line < 3; line++) {
+      const t0 = 1233 + line * 800
+      for (let t = t0; t < t0 + 800; t += 33) xs.push([t, 200 + ((t - t0) / 800) * 750])
+    }
+    for (const [t, x] of xs) c.push(t, x)
+    expect(c.sweeps).toBe(2)
+  })
+
   it('follows the line of a noisy 30 Hz reading as it happens', () => {
     const rng = mulberry32(11)
     const plan = planReadingScanpath(LAYOUT, rng, { t0: 500, fixationMs: [180, 320], saccadeMs: 30, returnSweepMs: 50, regressionProb: 0.1 })
