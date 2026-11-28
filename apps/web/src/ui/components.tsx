@@ -18,7 +18,7 @@ import { Icon, type IconName } from './icons.tsx'
 
 export { Icon, type IconName } from './icons.tsx'
 export { ageSkin, byAge, useAgeSkin, type AgeSkin, type AgeInput } from './age.ts'
-export { BrandMark, BRAND_IDS, BRAND_NAMES, DEFAULT_BRAND, setBrand, useBrand, useBrandStrings, useBrandSwitcher, type BrandId } from './brands/index.tsx'
+export { BrandMark, BRAND_IDS, BRAND_NAMES, DEFAULT_BRAND, PRODUCT_NAME, setBrand, useBrand, useBrandStrings, useBrandSwitcher, type BrandId } from './brands/index.tsx'
 
 const useS = defineStrings('ui', {
   pt: {

@@ -9,6 +9,10 @@ export const BRAND_IDS = ['compasso', 'trilha', 'entrelinhas', 'sinal'] as const
 export type BrandId = (typeof BRAND_IDS)[number]
 export const DEFAULT_BRAND: BrandId = 'compasso'
 
+/** The product's name in every visual direction (team decision, 2026-11-28). */
+export const PRODUCT_NAME = 'Dyssolution'
+
+/** Names of the visual directions, for the team's comparison only; never shown as the product name. */
 export const BRAND_NAMES: Record<BrandId, string> = {
   compasso: 'Compasso',
   trilha: 'Trilha',
@@ -148,7 +152,7 @@ export function BrandMark({ size = 32, showName = true, brand }: { size?: number
       <svg className="brandmark-glyph" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
         <Mark brand={id} />
       </svg>
-      {showName && <span className="brandmark-name">{BRAND_NAMES[id]}</span>}
+      {showName && <span className="brandmark-name">{PRODUCT_NAME}</span>}
     </span>
   )
 }
