@@ -111,3 +111,8 @@
 .consent-list dd { margin: 0; color: var(--color-muted); }
 .consent-note { margin: 0; font-size: var(--text-sm); color: var(--color-muted); max-width: 60ch; }
 @media (max-width: 40rem) { .consent-list > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+/* The short test session (?short=1): a second, quieter way to start. */
+.setup-short { margin-top: var(--space-3); text-align: center; }
+.setup-short-btn { width: 100%; }
+.setup-short-hint { margin: var(--space-2) 0 0; font-size: 0.875rem; line-height: 1.45; color: var(--color-muted); }
