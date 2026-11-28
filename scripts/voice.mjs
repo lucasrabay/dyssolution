@@ -1,4 +1,4 @@
-// Recorded narration for the spoken instructions (decision 0008).
+// Recorded narration for the spoken instructions (decision 0009).
 //
 //   npm run voice                      what to record, and what is already recorded
 //   npm run voice -- studio            a recording page on http://127.0.0.1:5299
@@ -8,7 +8,7 @@
 // Importing trims the silence at both ends, evens out the loudness and saves
 // apps/web/public/audio/<lang>/<cue-id>.mp3, then rewrites the list the app
 // reads (apps/web/src/lib/audio/recorded.ts). Needs ffmpeg on the PATH.
-// Only narration by a team member who agreed to it (decision 0008); never a
+// Only narration by a team member who agreed to it (decision 0009); never a
 // participant's voice. The studio listens on 127.0.0.1 only; raw takes go to
 // .narration/ (ignored by git) and only the imported MP3 is meant to be committed.
 

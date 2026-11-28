@@ -1,4 +1,4 @@
-# 0008. The spoken instructions are recorded by a team member
+# 0009. The spoken instructions are recorded by a team member
 
 Date: 2026-11-28 · Status: proposed, needs one reviewer from each pair
 
@@ -17,7 +17,7 @@ The repository rule says no recording of a real person goes into git (CONTRIBUTI
 2. **Participants' audio stays out**, as before: the microphone is analysed in the browser and never recorded or stored (docs/privacy.md is unchanged).
 3. **One tool:** `npm run voice` lists the lines to record and `npm run voice -- <file> <cue-id>` imports one. It trims the silence, evens out the loudness, saves a mono 96 kbit/s MP3 and regenerates `apps/web/src/lib/audio/recorded.ts`, which the player reads.
 4. **Fallback:** a cue with no recording uses the on-device voice, never a novelty or network voice (`pickVoice` in `lib/audio/cues.ts`). Silence is better than a bad voice.
-5. Once this is accepted, CONTRIBUTING rule 7 gets one line: "except narration under decision 0008".
+5. Once this is accepted, CONTRIBUTING rule 7 gets one line: "except narration under decision 0009".
 
 ## Why
 

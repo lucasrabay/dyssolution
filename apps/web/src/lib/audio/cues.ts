@@ -35,7 +35,7 @@ export async function playCue(id: string, lang: Lang): Promise<void> {
   const cue = CUES[id]
   if (!cue) return
   stopCue()
-  // A human recording (decision 0008) always wins over a synthetic voice.
+  // A human recording (decision 0009) always wins over a synthetic voice.
   if (RECORDED.has(`${lang}/${id}`) || cue.recorded) {
     const audio = new Audio(`/audio/${lang}/${id}.mp3`)
     current = audio
