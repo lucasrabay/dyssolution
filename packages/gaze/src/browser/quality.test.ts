@@ -3,7 +3,7 @@ import { computeValidation } from '../analysis/calibration.ts'
 import type { FaceBox } from './provider.ts'
 import { lineTimesMs, assignableLinePct } from './lineTimes.ts'
 import { assessFraming, assessLight, estimateDistanceCm, screenGeometry, DEFAULT_DISTANCE_CM } from './quality.ts'
-import { dotCheckLayout, VALIDATION_POINTS, toViewport } from './targets.ts'
+import { CALIBRATION_POINTS, VALIDATION_POINTS, toViewport } from './targets.ts'
 import type { Fixation } from '../types.ts'
 
 /** A face box `w` wide (fraction of the frame), centred on (cx, cy). */
@@ -66,13 +66,29 @@ describe('screenGeometry', () => {
   })
 })
 
-describe('dotCheckLayout', () => {
-  it('centres a grid of lines with the given pitch', () => {
-    const l = dotCheckLayout({ width: 1000, height: 800, lines: 4, wordsPerLine: 5, linePitch: 80, columnWidth: 600 })
-    expect(l.lines).toHaveLength(4)
-    expect(l.words).toHaveLength(20)
-    expect(l.lines[1].centerY - l.lines[0].centerY).toBe(80)
-    expect(l.lines[0].top).toBe(240)
+describe('calibration and validation targets', () => {
+  const key = (p: { x: number; y: number }) => `${p.x},${p.y}`
+
+  it('has more calibration targets than the estimator has features', () => {
+    // MediaPipe fits 12 features and an offset per axis.
+    expect(new Set(CALIBRATION_POINTS.map(key)).size).toBe(CALIBRATION_POINTS.length)
+    expect(CALIBRATION_POINTS.length).toBeGreaterThanOrEqual(13)
+  })
+
+  it('validates away from where it calibrated', () => {
+    for (const v of VALIDATION_POINTS) {
+      const nearest = Math.min(...CALIBRATION_POINTS.map((c) => Math.hypot(c.x - v.x, c.y - v.y)))
+      expect(nearest, key(v)).toBeGreaterThan(0.1)
+    }
+  })
+
+  it('keeps every target on the screen', () => {
+    for (const p of [...CALIBRATION_POINTS, ...VALIDATION_POINTS]) {
+      expect(p.x).toBeGreaterThan(0)
+      expect(p.x).toBeLessThan(1)
+      expect(p.y).toBeGreaterThan(0)
+      expect(p.y).toBeLessThan(1)
+    }
   })
 })
 

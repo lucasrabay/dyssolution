@@ -32,6 +32,12 @@ export interface ReadingSessionProps {
 }
 
 export interface CalibrationFlowProps {
+  /**
+   * A text like the ones this reader will read. The dot check steps over its
+   * words, so it is made on lines as wide as the ones that will be read.
+   * Without it the check uses the narrowest lines any reader gets.
+   */
+  probe?: ReadingText
   onDone: (result: CalibrationResult) => void
   /** The operator chose "Continuar só com voz" after a failed calibration. */
   onFallback: () => void
