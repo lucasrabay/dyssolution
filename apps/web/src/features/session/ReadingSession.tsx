@@ -11,6 +11,7 @@
 import type { ReadingRecord } from '@dyssolution/gaze'
 import { useEffect, useRef, useState } from 'react'
 import { Button, Screen } from '../../ui/components.tsx'
+import { useEnterKey } from '../../ui/enter.ts'
 import { CalibrationFlow } from './CalibrationFlow.tsx'
 import { gazeReady, sessionRecord, setScreenWidthCm, simForced } from './engine.ts'
 import { useSessionStrings } from './strings.ts'
@@ -30,6 +31,12 @@ export function ReadingSession({ request, voice = null, onDone }: ReadingSession
     return gazeReady() ? { kind: 'reading', index: 0 } : { kind: 'calibrating' }
   })
 
+  // Enter moves on from the pause, as from every other screen. Only a fresh
+  // press does: the one that ended the reading may still be held down.
+  useEnterKey(() => {
+    if (step.kind === 'pause') setStep({ kind: 'reading', index: step.next })
+  }, step.kind === 'pause')
+
   // A request with nothing to read is answered at once.
   const empty = request.readings.length === 0
   useEffect(() => {
@@ -48,7 +55,7 @@ export function ReadingSession({ request, voice = null, onDone }: ReadingSession
       <Screen
         title={s.nextText}
         lead={s.nextTextLead}
-        actions={<Button autoFocus onClick={() => setStep({ kind: 'reading', index: step.next })}>{s.continue}</Button>}
+        actions={<Button onClick={() => setStep({ kind: 'reading', index: step.next })}>{s.continue}</Button>}
       />
     )
   }

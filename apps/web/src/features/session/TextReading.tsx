@@ -1,7 +1,7 @@
 // One text read once. The text is laid out in the fixed reading layout, a dot
 // marks its first word, then the text appears and the clock starts. Gaze is
 // kept in memory with a live line estimate (return sweeps counted as they
-// happen), and when the reader presses the space bar the whole recording is
+// happen), and when the reader presses Enter the whole recording is
 // analysed against the real layout. What comes out is the contract's
 // ReadingRecord: the clock, and for gaze and for voice either the measures or
 // the reasons there are none.
@@ -19,11 +19,10 @@ import { DEFAULT_PIPELINE, typicalLineWidthPx, type GazeSample, type Point, type
 import { OnlineSweepCounter, setTruthTarget } from '@dyssolution/gaze/browser'
 import { mulberry32, planReadingScanpath, plannedPositionAt } from '@dyssolution/gaze/testing'
 import { useEffect, useRef, useState } from 'react'
-import { Button } from '../../ui/components.tsx'
 import { activeEstimator, currentCalibration, currentCheck, gazeReady, noteReading, sessionGeometry, simForced } from './engine.ts'
 import { measureLayout, READING_FONT_PX, whenFontsReady } from './layout.ts'
+import { ReadingDone } from './ReadingDone.tsx'
 import { readingRecord } from './record.ts'
-import { useSessionStrings } from './strings.ts'
 import type { TextReadingProps } from './types.ts'
 import './session.css'
 
@@ -35,8 +34,6 @@ import './session.css'
 const START_MARKER_MS = 1200
 /** The simulated eye lands 110 ms after the dot appears, so it can be shorter. */
 const SIM_START_MARKER_MS = 300
-/** The record is handed over when the space bar is released; if that never comes, after this long. */
-const KEY_UP_WAIT_MS = 600
 /** The simulated reader of `?sim=1`: slow enough to be followed at a headless browser's frame rate. */
 const SIM_READER = { fixationMs: [300, 420] as [number, number], saccadeMs: 30, returnSweepMs: 50, regressionProb: 0.08 }
 
@@ -66,13 +63,9 @@ function onlineCounter(layout: TextLayout): OnlineSweepCounter {
 }
 
 export function TextReading({ text, mode, voice = null, fontPx = READING_FONT_PX, onLayout, onLiveGaze, onDone }: TextReadingProps) {
-  const s = useSessionStrings()
   const blockRef = useRef<HTMLDivElement>(null)
   const runRef = useRef<Run | null>(null)
   const endedRef = useRef(false)
-  /** Hands the finished record over; set between the key going down and coming up. */
-  const handOver = useRef<(() => void) | null>(null)
-  const handOverTimer = useRef(0)
   const [phase, setPhase] = useState<Phase>('preparing')
   const [marker, setMarker] = useState<Point | null>(null)
   const [readerDone, setReaderDone] = useState(false)
@@ -89,7 +82,6 @@ export function TextReading({ text, mode, voice = null, fontPx = READING_FONT_PX
     let stopRecording: (() => void) | null = null
     runRef.current = null
     endedRef.current = false
-    handOver.current = null
     setPhase('preparing')
     setMarker(null)
     setReaderDone(false)
@@ -167,14 +159,13 @@ export function TextReading({ text, mode, voice = null, fontPx = READING_FONT_PX
     return () => {
       cancelled = true
       window.clearTimeout(markerTimer)
-      window.clearTimeout(handOverTimer.current)
       stopRecording?.()
       setTruthTarget(null)
     }
   }, [text, fontPx])
 
-  /** The reader is done: stop the clock now, build the record, hand it over now or when told. */
-  const end = (wait: boolean) => {
+  /** The reader is done: stop the clock, build the record, hand it over. */
+  const end = () => {
     const run = runRef.current
     if (!run || endedRef.current) return
     endedRef.current = true
@@ -199,38 +190,8 @@ export function TextReading({ text, mode, voice = null, fontPx = READING_FONT_PX
     })
     run.samples = []
     noteReading(reading)
-    const deliver = () => {
-      if (!handOver.current) return
-      handOver.current = null
-      window.clearTimeout(handOverTimer.current)
-      props.current.onDone(reading, { provenance: simForced() ? 'simulado' : 'real' })
-    }
-    handOver.current = deliver
-    if (wait) handOverTimer.current = window.setTimeout(deliver, KEY_UP_WAIT_MS)
-    else deliver()
+    props.current.onDone(reading, { provenance: simForced() ? 'simulado' : 'real' })
   }
-  const endRef = useRef(end)
-  endRef.current = end
-
-  // The space bar ends the reading. The time is taken when the key goes down;
-  // the record is handed over when it comes up, so that the release does not
-  // land on a button of the screen that follows.
-  useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      if (e.code !== 'Space') return
-      e.preventDefault()
-      if (!e.repeat) endRef.current(true)
-    }
-    const up = (e: KeyboardEvent) => {
-      if (e.code === 'Space') handOver.current?.()
-    }
-    addEventListener('keydown', down)
-    addEventListener('keyup', up)
-    return () => {
-      removeEventListener('keydown', down)
-      removeEventListener('keyup', up)
-    }
-  }, [])
 
   return (
     <div className="reading-stage" data-phase={phase} data-recording={phase === 'reading'} data-reader-done={readerDone}>
@@ -246,8 +207,8 @@ export function TextReading({ text, mode, voice = null, fontPx = READING_FONT_PX
       </div>
       {/* Everything below is out of the flow, so the text sits where the dot check measured it. */}
       {marker && <span className="sess-dot sess-read-marker" data-testid="start-marker" style={{ left: marker.x, top: marker.y }} aria-hidden="true" />}
-      {phase === 'reading' && <p className="sess-read-hint">{s.readHint}</p>}
-      <Button onClick={() => end(false)} className="reading-done" disabled={phase !== 'reading'}>{s.readDone}</Button>
+      {/* Enter ends the reading, as it moves every other screen on; mounted only once there is a reading to end. */}
+      {phase === 'reading' && <ReadingDone onDone={end} />}
     </div>
   )
 }

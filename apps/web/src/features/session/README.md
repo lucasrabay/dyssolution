@@ -8,7 +8,7 @@ What comes out is the session contract (`packages/gaze/src/contract.ts`, [decisi
 |---|---|
 | `EnvironmentCheck` | Opens the camera and MediaPipe: live preview with a face oval (in memory), light, framing and distance from the face box the estimator reports, the estimator's rate, mic level. Warns below 20 samples per second, the limit a reading is held to. Denied or missing camera → `onFallback('voz')`; no mic → `onFallback('toque')`. |
 | `CalibrationFlow` | 13 dots that pop when enough frames are in, each estimator's own per-person fit, 5 validation dots in degrees, then the dot check: a dot stepping over the words of a text laid out exactly as the readings will be (`probe`, or the narrowest lines any reader gets). Fails above 4° or below 80% right line; one automatic retry, then "Continuar só com voz". |
-| `TextReading` | One text read once. A dot on the first word, then the text; the space bar (or the button) ends it. Returns a `ReadingRecord`. For a screen that puts its own chrome around each reading. |
+| `TextReading` | One text read once. A dot on the first word, then the text; Enter ends it (a quiet button on a touch screen: `ReadingDone`). Returns a `ReadingRecord`. For a screen that puts its own chrome around each reading. |
 | `ReadingSession` | The contract's component: `<ReadingSession request onDone />`. Calibrates if needed, runs each reading of the request through `TextReading`, returns the `SessionRecord`. |
 
 ```tsx
@@ -23,7 +23,6 @@ What comes out is the session contract (`packages/gaze/src/contract.ts`, [decisi
 |---|---|
 | `engine.ts` | The page's camera and estimators, and what the session carries between steps: the calibration, how the dot check ended, the screen width, the readings so far. `sessionRecord()` assembles the contract record. `releaseGaze()` turns everything off and forgets it; the page also calls it on `pagehide`. |
 | `record.ts` | Pure: from a reading's samples, layout and clock to a `ReadingRecord`, and from the parts to a `SessionRecord`. This is where the gaze package's limits (`gazeResult`) are applied. Tested in `record.test.ts`. |
-| `voice.ts` | The voice outcome from detected speech segments. A stand-in until the gaze package's `voiceResult` lands; same inputs and output. |
 | `layout.ts` | The fixed reading layout measured from the page, after its font has loaded. `measureTextInPlace` lays a text out invisibly, for the dot check. |
 | `providers.ts` | Registers the estimators a session can run. The WebGazer import in it is the one line to delete if WebGazer is dropped. |
 | `EstimatorCheck.tsx`, `SessionCheck.tsx` | Development pages, not product screens. http://localhost:5273/?check=1 starts every estimator and shows what each produces. `?check=1&session=1` runs a whole session and prints its record. Add `&sim=1` to either to run without a camera; that is what `npm run e2e` does. |
@@ -33,7 +32,7 @@ What comes out is the session contract (`packages/gaze/src/contract.ts`, [decisi
 1. The text is laid out invisibly and measured once its font has loaded.
 2. A dot marks the first word for 1.2 s. Counting line changes assumes the eyes start on line 1.
 3. The text appears. The clock and the recording start here; camera frames from before it are dropped.
-4. The reader presses the space bar while still on the last word. If the eyes leave the text first, that one movement is not counted as a line change (`endGraceMs` in the gaze package).
+4. The reader presses Enter while still on the last word. If the eyes leave the text first, that one movement is not counted as a line change (`endGraceMs` in the gaze package).
 5. The recording is analysed against the measured layout and the limits decide: measures, or reasons.
 
 A reading is never cut short. If the face is lost or the camera slows down, the clock and the voice go on and the gaze of that reading says why it gave no result.

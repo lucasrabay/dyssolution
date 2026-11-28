@@ -86,7 +86,6 @@ export const useSessionStrings = defineStrings('session', {
 
     readDone: 'Terminei',
     readDoneHint: 'quando terminar esta tela',
-    readHint: 'Ao terminar, aperte a barra de espaço, ainda olhando para a última palavra.',
     nextText: 'Pronto para o próximo texto?',
     nextTextLead: 'Olhe para a bolinha: o texto aparece no lugar dela.',
   },
@@ -173,7 +172,6 @@ export const useSessionStrings = defineStrings('session', {
 
     readDone: "I'm done",
     readDoneHint: 'when you finish this screen',
-    readHint: 'When you finish, press the space bar while still looking at the last word.',
     nextText: 'Ready for the next text?',
     nextTextLead: 'Look at the dot: the text appears where it is.',
   },

@@ -7,6 +7,7 @@ import {
   DEFAULT_PIPELINE,
   gazeNotRecorded,
   gazeResult,
+  voiceResult,
   wordCount,
   wordsPerMinute,
   type EstimatorCheck,
@@ -19,7 +20,6 @@ import {
   type TextLayout,
 } from '@dyssolution/gaze'
 import type { VoiceSource } from './types.ts'
-import { voiceResult } from './voice.ts'
 
 /** What an estimator recorded during one reading. Samples and layout share one coordinate space. */
 export interface RecordedGaze {
@@ -59,12 +59,14 @@ export function readingRecord(input: ReadingInput): ReadingRecord {
       )
     : gazeNotRecorded(text)
 
+  // The detector's clock started at `t0`; the reading's window is put on it.
+  // What the segments mean, and when they are too little to be a reading, is
+  // decided in the gaze package (voiceResult, VOICE_LIMITS).
   let voice: ReadingRecord['voice'] = null
   if (mode === 'aloud') {
-    const source = input.voice
-    voice = source
-      ? voiceResult(source.segments(), { startMs: startT - source.t0, endMs: endT - source.t0 }, words)
-      : { status: 'not-measurable', reasons: ['no-microphone'] }
+    const source = input.voice ?? null
+    const t0 = source?.t0 ?? 0
+    voice = voiceResult(source ? source.segments() : null, { startMs: startT - t0, endMs: endT - t0 }, words)
   }
 
   return {

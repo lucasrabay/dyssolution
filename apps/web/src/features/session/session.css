@@ -72,9 +72,8 @@
 .sess-cal-foot { margin: 0; color: var(--color-muted); font-size: 0.875rem; }
 
 /* ---- Reading (TextReading) ----
-   Both are out of the flow on purpose: the text block has to sit exactly
-   where the dot check measured it, with nothing beside it in the stage. */
-/* The dot on the first word, placed in viewport px, before the text appears. */
+   The dot on the first word, placed in viewport px, before the text appears.
+   Out of the flow on purpose, like the Enter hint (.reading-done-hint): the
+   text block has to sit exactly where the dot check measured it, with nothing
+   beside it in the stage. */
 .sess-read-marker { position: fixed; }
-/* Quiet, in the corner the eyes leave last. */
-.sess-read-hint { position: fixed; left: var(--space-4); bottom: var(--space-4); margin: 0; max-width: 28rem; color: var(--color-muted); font-size: 0.875rem; }

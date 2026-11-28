@@ -21,7 +21,7 @@ test('request in → calibration → two readings → version 1 record out', asy
   await expect(page.locator('.sess-cal-stage[data-stage="dotcheck"]')).toBeVisible(WAIT)
   await page.getByRole('button', { name: 'Continuar', exact: true }).click(WAIT)
 
-  // --- Each reading: a dot on the first word, then the text, then the space bar ----
+  // --- Each reading: a dot on the first word, then the text, then Enter ------------
   for (const firstLine of ['O barco saiu cedo do porto', 'A feira abre toda quarta']) {
     const stage = page.locator('.reading-stage')
     await expect(stage).toHaveAttribute('data-recording', 'true', WAIT)
@@ -29,7 +29,7 @@ test('request in → calibration → two readings → version 1 record out', asy
     await expect(stage).toContainText(firstLine)
     // The simulated reader has gone through the text.
     await expect(stage).toHaveAttribute('data-reader-done', 'true', WAIT)
-    await page.keyboard.press('Space')
+    await page.keyboard.press('Enter')
     // Between the two readings there is a pause screen.
     const next = page.getByRole('button', { name: 'Continuar', exact: true })
     if (firstLine.startsWith('O barco')) await next.click()

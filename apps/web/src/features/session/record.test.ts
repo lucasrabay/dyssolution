@@ -2,7 +2,6 @@ import { CONTRACT_VERSION, type ReadingText, type ScreenGeometry } from '@dyssol
 import { makeGridLayout, mulberry32, planReadingScanpath, sampleScanpath } from '@dyssolution/gaze/testing'
 import { describe, expect, it } from 'vitest'
 import { assembleSessionRecord, NO_CHECK, readingRecord, type RecordedGaze } from './record.ts'
-import { MIN_SPEECH_MS, voiceResult } from './voice.ts'
 
 const G: ScreenGeometry = { screenWidthCm: 30, screenWidthPx: 1440, distanceCm: 60 }
 // Four lines of six words; the text has the same shape as the layout.
@@ -107,25 +106,6 @@ describe('readingRecord', () => {
       })
       expect(r.voice).toEqual({ status: 'not-measurable', reasons: ['no-speech'] })
     })
-  })
-})
-
-describe('voiceResult', () => {
-  const window = { startMs: 0, endMs: 10_000 }
-
-  it('cuts speech that runs over the edges of the window', () => {
-    const r = voiceResult([{ startMs: -2000, endMs: 3000 }, { startMs: 8000, endMs: 14_000 }], window, 20)
-    expect(r).toEqual({ status: 'measured', measures: { speechMs: 10_000, wordsPerMinute: 120 } })
-  })
-
-  it('counts pauses inside the reading as part of it', () => {
-    const r = voiceResult([{ startMs: 1000, endMs: 2000 }, { startMs: 6000, endMs: 7000 }], window, 6)
-    expect(r).toEqual({ status: 'measured', measures: { speechMs: 6000, wordsPerMinute: 60 } })
-  })
-
-  it('does not take a cough for a reading', () => {
-    expect(voiceResult([{ startMs: 4000, endMs: 4000 + MIN_SPEECH_MS - 1 }], window, 20)).toEqual({ status: 'not-measurable', reasons: ['no-speech'] })
-    expect(voiceResult([], window, 20)).toEqual({ status: 'not-measurable', reasons: ['no-speech'] })
   })
 })
 
