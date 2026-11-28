@@ -95,7 +95,7 @@ export function OperatorResult({ record: given, onRestart, onContinueVoiceOnly }
   }
 
   return (
-    <div className="rs-root rs-clean">
+    <div className="rs-root rs-clean" data-enter="off">
       <header className="rs-head">
         <div>
           <p className="rs-kicker">{c.productKind}</p>

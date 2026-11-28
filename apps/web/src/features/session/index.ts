@@ -9,5 +9,6 @@ export type { LiveGaze, ReadingSessionProps, CalibrationFlowProps, EnvironmentCh
 export { ReadingSession } from './ReadingSession.tsx'
 export { CalibrationFlow } from './CalibrationFlow.tsx'
 export { EnvironmentCheck } from './EnvironmentCheck.tsx'
+export { ReadingDone } from './ReadingDone.tsx'
 /** Camera off + calibration forgotten: call when the assessment ends or restarts. */
 export { releaseGaze, gazeReady, simForced, currentCalibration, type GazeCalibration } from './engine.ts'

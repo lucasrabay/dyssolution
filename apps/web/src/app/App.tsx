@@ -4,6 +4,7 @@
 //   #/observer  the observer view for a second window ("Modo apresentação")
 
 import { useEffect, useState } from 'react'
+import { isPlainEnter, primaryAction } from '../ui/enter.ts'
 import { useClaims } from '../i18n/claims.ts'
 import { LangProvider } from '../i18n/index.tsx'
 import { ObserverWindow } from '../features/reading/index.ts'
@@ -42,6 +43,24 @@ function Assessment() {
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
   }, [flow])
+
+  // Enter presses the screen's one primary button (ui/enter.ts).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!isPlainEnter(e) || e.defaultPrevented) return
+      const t = e.target
+      if (t instanceof HTMLElement && (t.isContentEditable || t.closest('input, textarea, select, button, a[href], [role="button"]'))) return
+      const main = document.querySelector('.app-main')
+      const button = main && primaryAction(main)
+      if (!button) return
+      e.preventDefault()
+      button.click()
+    }
+    // On document, so it runs before the window listeners of the reading
+    // screens; primaryAction() leaves those screens to handle Enter themselves.
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
 
   const operator = SURFACE[step] === 'operator'
   return (
