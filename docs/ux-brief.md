@@ -25,7 +25,7 @@ Read `CLAUDE.md`, `CONTRIBUTING.md`, `docs/privacy.md`, `docs/decisions/`, `rese
 
 A browser app that screens **children (6+), teens and adults** for reading difficulty using **voice, touch and webcam gaze**, all processed **on the device**. It is sold to two kinds of customers:
 - **Medical centers** (pediatria, fonoaudiologia, neuropsicologia): a fast, structured pre-assessment that helps professionals decide who needs a full evaluation, and gives them data to start it with.
-- **Schools / secretarias de educação**: early identification under Lei 14.254/2021, so that children are not diagnosed late (mean age at diagnosis in Brazil is 8.6; SUS waits are 18–20 months).
+- **Schools / secretarias de educação**: early identification under Lei 14.254/2021, so that children are not diagnosed late (mean age at diagnosis was 8.6 in an Instituto ABCD survey of 137 families; local studies found SUS speech-therapy waits of about a year and a half).
 
 The output is never a diagnosis. It is a **structured signal + a clear recommendation of who to see next + what to do meanwhile**.
 
@@ -69,11 +69,11 @@ Target ≤10 min for children. Every module has: intro (recorded voice + one pic
 9. **Participant end**: "Parabéns, você terminou!" celebration, no scores.
 10. **Operator result** (§6).
 
-**Reading screen rules (non-negotiable)**: one fixed layout for everyone; ordinary font (not a "dyslexia font"), ≥24pt, 3–5 lines per screen, line gap ≥ ~3 cm, short lines, white/cream background, nothing else moving on screen.
+**Reading screen rules (non-negotiable)**: one fixed layout for everyone; ordinary font (not a "dyslexia font"), ≥24 px (larger for 6–7-year-olds), the font's default letter spacing, 3–5 lines per screen, line gap ≥ ~3 cm (a webcam requirement for telling lines apart, not a reading aid), short lines, white/cream background, nothing else moving on screen. Evidence: `research/sources/4-layout-and-communication.md`.
 
 ## 5. Signature moments (what judges must remember)
 
-1. **Live gaze + voice sync** (the hero). While the person reads aloud, an *observer view* shows the current line softly highlighted where the eyes are and each word "inking in" as the voice reaches it; the gap between them **is** the eye-voice span, drawn as a thin connecting band. **The reader's screen stays clean** (overlays change how people read). Observer view = second window/display (projector) via a "Modo apresentação" shortcut; on a single screen, the same animation plays as an instant replay right after the text.
+1. **Live gaze + voice sync** (the hero). While the person reads aloud, an *observer view* shows the current line softly highlighted where the eyes are and each word "inking in" as the voice reaches it; the gap between them **is** the eye-voice span, drawn as a thin connecting band. **The reader's screen stays clean** (anything that moves or reacts on the reader's screen can draw the eyes and change the measures). Observer view = second window/display (projector) via a "Modo apresentação" shortcut; on a single screen, the same animation plays as an instant replay right after the text.
 2. **Reading replay**: per-line timeline (time per line, fixations, return sweeps, lines marked "não atribuível"), with **"tempo total de leitura" always shown next to any gaze metric** as the baseline.
 3. **Privacy you can see**: a persistent, quiet badge "Processado neste aparelho" (camera dot + lock). A "O que sai do aparelho?" panel shows the exact payload: scores only, no video, no raw gaze. Must work in airplane mode.
 4. **Honest-science quality layer**: per-module quality badge (calibration error in degrees, effective Hz, % lines assignable). Bad signal → friendly inline retry during the task, never "risco alto".
@@ -130,7 +130,7 @@ Every module in §4 must be designed and clickable end to end. Gaze reading is r
 ## Open items
 
 - [x] Repository + stack: `lucasrabay/dyssolution` (Vite, React 19, plain CSS, Hono)
-- [ ] **Claims conflict**: §2 wording, voice/touch modules and the 3 levels contradict `docs/claims.md`, which needs a decision record signed by both pairs. Team chose to ignore it for now; resolve before anything is shown publicly.
+- [ ] **Claims conflict**: §2 wording, voice/touch modules and the 3 levels contradict `docs/claims.md`, which needs a decision record signed by both pairs. Team chose to ignore it for now; resolve before anything is shown publicly. Note: ANVISA's own RDC 657 Q&A treats a self-test used "a título de triagem", with no diagnosis, as a class II SaMD (RDC 751/2022 Rule 11), so the "triagem" wording alone may bring the app into scope (`research/sources/5-privacy-regulation-validation.md`).
 - [ ] WebGazer GPL question (decision 0002) before any public deploy
 - [ ] Brand choice after seeing the 4 directions
 - [ ] Who records the voice prompts

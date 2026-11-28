@@ -33,11 +33,11 @@ The open work is in the GitHub issues, labelled `core`, `product`, `research` an
 
 ## What the literature says (for core work)
 
-Numbers and sources: `research/evidence.md` (from an 88-round literature review; literature only until a file in `research/findings/` says what it changes).
+Numbers: `research/evidence.md`, checked against the dossiers in `research/sources/` (start with its `README.md`). Literature only until a file in `research/findings/` says what it changes.
 
 - Plan for 15–22 samples/s and 2–4° error, vertical worse than horizontal. Report quality as accuracy and precision in degrees, never "% samples received" (a webcam keeps emitting without eyes).
 - Measures that survive webcam quality: total reading time, time per line, fixation count, mean fixation duration. Do not build on saccade amplitude, first-fixation duration, per-word measures or fine regressions.
-- Show total reading time next to every gaze measure: in the best-known lab dataset time alone nearly matched the full gaze model (95.67% vs 96.6%).
-- Reading layout: one fixed layout, ordinary large font (24pt+), 3–5 lines per screen, wide line gap, white or cream background. No colored overlays or "dyslexia fonts".
-- Webcam error is larger with darker skin and with glasses: stratify calibration error.
+- Show total reading time next to every gaze measure: in the best-known lab dataset time alone nearly matched the full gaze model (95.67% vs 96.6%), though in another (Serbian) gaze added to it (88.9% vs 74–80%).
+- Reading layout: one fixed layout, ordinary font at 24 px or more (readability levels off at 18 pt = 24 px; larger helps 6–7-year-olds; CSS `24pt` is 32 px), the font's default letter spacing, 3–5 lines per screen, white or cream background. The wide line gap is a webcam requirement for telling lines apart, not a reading aid. No colored overlays or "dyslexia fonts": the evidence finds no benefit.
+- Webcam error is larger with darker skin, glasses, older age and narrower eye openings, and in children: stratify calibration error.
 - Any model: split by person, tune inside the folds, permutation test, bootstrap intervals.
