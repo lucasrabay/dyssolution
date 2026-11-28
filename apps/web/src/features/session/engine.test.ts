@@ -1,6 +1,6 @@
 import type { ReadingRecord } from '@dyssolution/gaze'
 import { afterEach, describe, expect, it } from 'vitest'
-import { lastSessionRecord, noteReading, releaseGaze, sessionRecord, setCheck } from './engine.ts'
+import { lastSessionRecord, noteDistanceCm, noteReading, releaseGaze, sessionRecord, setCheck } from './engine.ts'
 
 const reading = (textId: string): ReadingRecord => ({
   textId,
@@ -52,5 +52,35 @@ describe('the session record around a release', () => {
     releaseGaze()
     expect(lastSessionRecord()?.check.passed).toBe(false)
     expect(lastSessionRecord()?.readings).toEqual([])
+  })
+})
+
+describe('the distance the degrees use', () => {
+  it('is not pulled down by leaning in to click Continuar', () => {
+    // The camera check reads the distance 5 times a second. A reader at 60 cm
+    // leans in for the last few readings, as when reaching for the button.
+    for (let i = 0; i < 20; i++) noteDistanceCm(60 + (i % 3) - 1)
+    for (let i = 0; i < 3; i++) noteDistanceCm(47)
+    expect(sessionRecord().screen.distanceCm).toBe(60)
+  })
+
+  it('follows a reader who moves and stays, once the old readings age out', () => {
+    for (let i = 0; i < 20; i++) noteDistanceCm(60)
+    for (let i = 0; i < 25; i++) noteDistanceCm(70)
+    expect(sessionRecord().screen.distanceCm).toBe(70)
+  })
+
+  it('is unknown before any reading, and forgotten for the next reader', () => {
+    expect(sessionRecord().screen.distanceCm).toBeNull()
+    noteDistanceCm(60)
+    releaseGaze()
+    expect(sessionRecord().screen.distanceCm).toBeNull()
+  })
+
+  it('ignores readings that are not numbers', () => {
+    noteDistanceCm(60)
+    noteDistanceCm(null)
+    noteDistanceCm(Number.NaN)
+    expect(sessionRecord().screen.distanceCm).toBe(60)
   })
 })
