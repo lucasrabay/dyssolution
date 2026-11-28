@@ -1,6 +1,7 @@
 """ETDD70 ablation, step 3: what the pipeline did before any classifier.
 
-Dependencies: Python 3.11+, pandas 2.x (tested with 2.3.1). Nothing else.
+Dependencies: Python 3.11+ and pandas, at the exact version in requirements.txt
+beside this file (2.3.1).
 
     python research/notebooks/ablation_quality.py [research/sessions/etdd70/ablation/rows.csv]
 
@@ -115,6 +116,30 @@ def measures_table(df: pd.DataFrame) -> str:
     return "\n".join(out)
 
 
+LINE_DWELL = [f"lineDwellMs_{i}" for i in range(1, 8)]
+
+
+def line_dwell_table(df: pd.DataFrame) -> str:
+    """Time on each of the 7 lines against its clean value, pooled over both groups.
+
+    The Spearman correlation across children for each line, as in
+    measures_table: seeds averaged per child first, and only children whose
+    reading was measured in both conditions. The count of those children is
+    shown, since the correlation says nothing about the readings refused.
+    """
+    base = df[(df.condition == "clean250") & (df.pipeline == "default") & (df.status == "measured")].set_index("subject")
+    head = " | ".join(f"Line {i}" for i in range(1, 8))
+    out = [f"| Condition | Children measured in both | {head} | Lowest ρ |", "|---|---|" + "---|" * 8]
+    for cond in ORDER:
+        g = df[(df.condition == cond) & (df.pipeline == "default") & (df.limits == ("anyRate" if cond == "r15_n0.4" else "default")) & (df.status == "measured")]
+        per_child = g.groupby("subject")[LINE_DWELL].mean()
+        both = per_child.join(base[LINE_DWELL], rsuffix="_clean", how="inner")
+        rhos = [both[c].corr(both[f"{c}_clean"], method="spearman") for c in LINE_DWELL]
+        cells = " | ".join(f"{r:.2f}" for r in rhos)
+        out.append(f"| {cond} | {len(both)} | {cells} | {min(rhos):.2f} |")
+    return "\n".join(out)
+
+
 def selection_table(df: pd.DataFrame) -> str:
     """Does 'measurable' select on reading time? Pooled over groups."""
     out = ["| Condition | Measurable readings | Total reading time, measurable: median (IQR) | Not measurable: median (IQR) |", "|---|---|---|---|"]
@@ -144,6 +169,8 @@ def main() -> None:
     print(agreement_table(df), "\n")
     print("## How the measures move (pooled over groups; r15 under the relaxed rate limit)\n")
     print(measures_table(df), "\n")
+    print("## Time on each line: ρ with the clean value (pooled over groups; r15 under the relaxed rate limit)\n")
+    print(line_dwell_table(df), "\n")
     print("## Does 'measurable' select on reading time? (pooled over groups)\n")
     print(selection_table(df))
 

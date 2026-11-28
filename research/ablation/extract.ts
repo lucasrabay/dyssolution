@@ -161,7 +161,7 @@ function seedOf(subject: number, condition: string, seed: number): number {
 // ---------------------------------------------------------------- data
 
 function readCsv(path: string): Record<string, string>[] {
-  const text = readFileSync(path, 'utf8').replace(/^﻿/, '')
+  const text = readFileSync(path, 'utf8').replace(/^\uFEFF/, '')
   const rows: string[][] = []
   // Quoted fields occur in the ROI file (words with a comma).
   let row: string[] = []

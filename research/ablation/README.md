@@ -22,11 +22,14 @@ From the repository root, Node 22.18 or later:
 ```sh
 node research/ablation/extract.ts                  # all 70 children, 20 seeds: about 2 minutes
 node research/ablation/extract.ts --only 1003 --seeds 2 --out research/sessions/etdd70/trial
-python research/notebooks/ablation_quality.py      # step 3: share measurable, line changes, aoi_line agreement
+pip install -r research/notebooks/requirements.txt # the exact versions the results were run with
+python research/notebooks/ablation_quality.py      # step 3: share measurable, line changes, aoi_line agreement, measures, time per line
 python research/notebooks/ablation_eval.py --check # step 4 on shuffled labels: must give chance (about 35 min)
 python research/notebooks/ablation_eval.py --check --shuffles 30 --perm-checks 0  # the intervals only (about 5 min)
 python research/notebooks/ablation_eval.py --real  # step 4 on the real labels
 ```
+
+The real labels have been used (2026-11-28), so `ablation_eval.py` is frozen: a change to it would be made knowing the results. A new question goes in a separate script, labelled exploratory.
 
 It writes `research/sessions/etdd70/ablation/rows.csv` (one row per child, condition, seed, pipeline variant and limit set) and `run.json` (the conditions, parameters, geometry and a check of the noise scale). **The rows are data about real children: never commit them.** Only aggregate tables go into the finding.
 

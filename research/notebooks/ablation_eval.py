@@ -1,11 +1,16 @@
 """ETDD70 ablation, step 4: does the line-level gaze add to total reading time?
 
-Dependencies: Python 3.11+, numpy 2.x, pandas 2.x, scikit-learn 1.7 (tested
-with numpy 2.3.1, pandas 2.3.1, scikit-learn 1.7.2).
+Dependencies: Python 3.11+ and the exact versions in requirements.txt beside
+this file (numpy 2.3.1, pandas 2.3.1, scikit-learn 1.7.2).
 
     python research/notebooks/ablation_eval.py --check      # shuffled labels only (the default); about 35 min
     python research/notebooks/ablation_eval.py --check --shuffles 30 --perm-checks 0   # intervals only, about 5 min
-    python research/notebooks/ablation_eval.py --real       # real labels: only after Lucas has checked the split
+    python research/notebooks/ablation_eval.py --real       # real labels
+
+The real labels were first used on 2026-11-28, on this analysis as committed in
+ab27231. From then on the analysis is frozen: a change to it would be made
+knowing the results. A new question goes in a separate script, labelled
+exploratory.
 
 Reads research/sessions/etdd70/ablation/rows.csv (research/ablation/extract.ts)
 and prints aggregate tables only.
