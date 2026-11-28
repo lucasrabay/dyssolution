@@ -52,6 +52,7 @@ Every test of the app goes here: automated runs, simulated readers, and people t
 | [T22](#t22--shorter-calibration-retries) | 11-28 | automated | Retry redoes only what failed; rounds stop once lost | Pass: 38 s and 36.5 s (simulated timing) |
 | [T23](#t23--team-member-session-good-calibration-refused-on-the-silent-text) | 11-28 | manual, team member | Real session 17:58, 8–9 anos, camera and voice | "Não foi possível medir" with calibration 2.3°: fixed, now a result without gaze |
 | [T24](#t24--short-session-button-on-setup) | 11-28 | automated | "Sessão curta de teste" button on setup | Pass |
+| [T25](#t25--short-session-notes-without-not-a-result) | 11-28 | automated | "Não vale como resultado" taken off setup and the result | Pass |
 
 ---
 
@@ -344,6 +345,13 @@ Every test of the app goes here: automated runs, simulated readers, and people t
   - **Short button:** "Sessão curta de teste" starts the session with `?short=1` and keeps the other switches (`?sim=1`).
   - **Main button:** "Começar avaliação" clears `?short=1`, so a session is always the one its button says.
   - **Checks:** no page errors; `npm run check` passes.
+- **Problems:** none.
+
+### T25 · Short-session notes without "not a result"
+- **Date / build:** 2026-11-28 · branch `product/short-hint-no-result-line`
+- **Kind:** automated (`npm run check`, `e2e/short-session-button.spec.ts`)
+- **Change:** the team asked to drop "Não vale como resultado." from the line under the short-session button and from the short-session note on the result and in the PDF. Both still say it is a short session for trying the app out.
+- **Outcome:** 577 unit tests; the button's e2e test passes. No page errors.
 - **Problems:** none.
 
 ---
